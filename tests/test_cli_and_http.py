@@ -34,8 +34,11 @@ def test_select_filters(monkeypatch):
     monkeypatch.delenv("SKETCHFAB_TOKEN", raising=False)
     monkeypatch.delenv("FREESOUND_API_KEY", raising=False)
     avail = {s["id"] for s in cli.select(cfg, available_only=True)}
-    assert "kenney-city" in avail and "sketchfab-weapons" not in avail and "freesound-combat" not in avail
-    assert [s["id"] for s in cli.select(cfg, categories="effects")] == ["kenney-effects"]
+    assert "polyhaven-hdris" in avail and "sketchfab-weapons" not in avail and "freesound-combat" not in avail
+    # kenney.nl's robots.txt forbids automated fetching: disabled sources never run unless named explicitly
+    assert not any(i.startswith("kenney-") for i in avail)
+    assert cli.select(cfg, categories="effects") == []
+    assert [s["id"] for s in cli.select(cfg, only="kenney-effects")] == ["kenney-effects"]
     with pytest.raises(SystemExit):
         cli.select(cfg, only="nope")
 
@@ -53,10 +56,10 @@ def test_workflows_parse_and_use_safe_patterns():
 
 def test_matrix_output(capsys, monkeypatch):
     monkeypatch.delenv("SKETCHFAB_TOKEN", raising=False)
-    cli.main(["--sources", str(ROOT / "sources.yml"), "list", "--available-only", "--category", "effects",
+    cli.main(["--sources", str(ROOT / "sources.yml"), "list", "--available-only", "--only", "polyhaven-hdris",
               "--format", "github-matrix"])
     out = capsys.readouterr().out.splitlines()
-    assert json.loads(out[0].removeprefix("matrix="))["include"][0] == {"source": "kenney-effects"} and out[1] == "count=1"
+    assert json.loads(out[0].removeprefix("matrix="))["include"][0] == {"source": "polyhaven-hdris"} and out[1] == "count=1"
 
 
 def test_adhoc_requires_allowed_or_accepted_license(tmp_path, monkeypatch):

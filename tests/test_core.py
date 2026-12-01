@@ -106,3 +106,27 @@ def test_dry_run_downloads_nothing(make_ctx, tmp_path):
 def test_cap_ignored_with_full(make_ctx):
     assert make_ctx({"id": "a", "params": {"max_items": 3}}).cap() == 3
     assert make_ctx({"id": "b", "params": {"max_items": 3}}, full=True).cap() is None
+
+
+@pytest.mark.parametrize("stderr", [
+    "no assets to download",                      # brand-new, empty release (first run)
+    "no assets match the file pattern",           # release has assets, but not this manifest
+    "release not found",
+])
+def test_release_get_manifest_missing_means_none(monkeypatch, stderr):
+    import subprocess
+
+    from assetlib import core
+
+    monkeypatch.setattr(core, "_gh", lambda *a: subprocess.CompletedProcess(a, 1, "", stderr))
+    assert core.Release("o/r", "materials").get_manifest("src") is None
+
+
+def test_release_get_manifest_real_errors_still_raise(monkeypatch):
+    import subprocess
+
+    from assetlib import core
+
+    monkeypatch.setattr(core, "_gh", lambda *a: subprocess.CompletedProcess(a, 1, "", "HTTP 401: bad credentials"))
+    with pytest.raises(core.SetupError):
+        core.Release("o/r", "materials").get_manifest("src")

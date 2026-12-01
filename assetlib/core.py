@@ -306,7 +306,10 @@ class Release:
             if res.returncode == 0 and target.exists():
                 return json.loads(target.read_text(encoding="utf-8"))
             err = res.stderr.lower()
-            if "not found" in err or "no assets match" in err:
+            # "no assets match ..." : release has assets, none named like this one.
+            # "no assets to download": release exists but is empty (what ensure() just created on a first run).
+            # Either way there is no manifest yet, so start fresh instead of failing.
+            if "not found" in err or "no assets" in err:
                 return None
             raise SetupError(f"could not read {name} from {self.tag}: {res.stderr.strip()[:400]}")
 

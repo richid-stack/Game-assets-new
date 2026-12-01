@@ -55,6 +55,14 @@ def test_polyhaven_model_downloads_include_files(make_ctx):
     assert "materials/phm/barrel_01/gltf/textures/barrel_diff_1k.jpg" in z.namelist()
 
 
+def test_polyhaven_model_without_requested_format_is_skipped_not_failed(make_ctx):
+    http = FakeHttp({"https://api.polyhaven.com/assets": {"book_set": {"name": "Book set", "categories": ["props"], "authors": {}}},
+                     "https://api.polyhaven.com/files/": {"blend": {"1k": {"blend": {"url": "https://dl/book.blend", "size": 3}}}}})
+    ctx = make_ctx({"id": "phm2", "params": {"asset_type": "models", "resolution": "2k", "formats": ["gltf"]}}, http=http)
+    polyhaven.run(ctx)
+    assert ctx.failures == [] and ctx.rejected == 1 and http.downloads == []
+
+
 def test_polyhaven_texture_prefers_jpg(make_ctx):
     files = {"Diffuse": {"2k": {"jpg": {"url": "https://dl/d.jpg"}, "png": {"url": "https://dl/d.png"}}},
              "Rough": {"1k": {"png": {"url": "https://dl/r.png"}}}}

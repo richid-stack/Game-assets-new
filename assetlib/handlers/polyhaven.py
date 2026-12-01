@@ -8,7 +8,9 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-API = "https://api.polyhaven.com"
+from ..core import Skip
+
+API ="https://api.polyhaven.com"
 TEXTURE_MAPS = ["Diffuse", "nor_gl", "Rough", "Displacement", "AO", "arm", "Metal"]
 
 
@@ -78,7 +80,8 @@ def _model(it, files, p, want):
             it.fetch(dep["url"], f"{fmt}/{rel}", size=dep.get("size"), md5=dep.get("md5"))
         got += 1
     if not got:
-        raise ValueError(f"none of the formats {p.get('formats', ['gltf'])} exist")
+        # Not every Poly Haven model ships in every format; that is a skip, not a failure of the source.
+        raise Skip(f"none of the formats {p.get('formats', ['gltf'])} exist")
 
 
 def run(ctx):
