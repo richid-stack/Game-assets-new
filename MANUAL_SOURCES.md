@@ -16,20 +16,17 @@ library with `python fetch_assets.py add ...` (see README) so they get a manifes
 
 Your own note applies here: collect **reactions, knockdowns, recoveries and transitions**, not just attacks.
 
-## Kenney packs (CC0)
+## Kenney packs (CC0): mostly automated now
 
-The `kenney-*` sources in `sources.yml` are **disabled**: kenney.nl's `robots.txt` does not allow automated
-fetching of its pages, and the fetcher honours robots.txt on purpose. The packs themselves are CC0, so download
-them by hand from kenney.nl and push them in with `python fetch_assets.py add ...`:
+kenney.nl's `robots.txt` does not allow automated fetching of its own pages, and the fetcher honours robots.txt on
+purpose, so nothing is scraped from kenney.nl. Instead the `kenney-*` sources read Kenney's original, unmodified
+packs (each with Kenney's own CC0 `License.txt`) from the community mirror `github.com/ETdoFresh/kenney.nl`.
+It is a third-party, single-commit mirror, so the commit hash is recorded in each manifest; to be safe, spot-check
+the pack's `License.txt` against kenney.nl.
 
-| Pack(s) | Category |
-|---|---|
-| `blaster-kit` | weapons |
-| `car-kit` | vehicles |
-| `city-kit-suburban`, `city-kit-commercial`, `city-kit-industrial`, `city-kit-roads`, `modular-buildings`, `furniture-kit` | buildings |
-| `nature-kit` | environments |
-| `impact-sounds`, `interface-sounds`, `sci-fi-sounds`, `rpg-audio`, `digital-audio`, `music-jingles` | audio |
-| `particle-pack` | effects |
+Not in the mirror, so still manual (all CC0, from kenney.nl): `blaster-kit` (the weapons source uses Kenney's
+Weapon Pack instead), `city-kit-suburban`, `city-kit-commercial`, `city-kit-industrial`, `city-kit-roads`
+(the road models come from the 3D road pack) and `sci-fi-sounds`. Push them in with `python fetch_assets.py add ...`.
 
 ## Characters, faces, hair, clothing
 
