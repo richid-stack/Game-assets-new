@@ -64,6 +64,14 @@ sources:
       author: Microsoft Rocketbox
     # Combat-specific mocap (Mixamo, Rokoko, ActorCore) cannot be automated: see MANUAL_SOURCES.md.
 
+  - id: freemotionpack1
+    category: animation
+    type: git_repo
+    license: cc0
+    note: "21 gesture/communication mocap clips (celebrate, come here, thumbs up/down, stop, nod...), FBX, no mesh. NOT combat animation."
+    credit: "FreeMotionPack1 by J-Beardmore (github.com/J-Beardmore/FreeMotionPack1), CC0 1.0."
+    params: {repo: J-Beardmore/FreeMotionPack1, paths: [MotionPack1], item_depth: 0, author: J-Beardmore}
+
   - id: makehuman-equipment
     category: weapons
     type: makehuman
