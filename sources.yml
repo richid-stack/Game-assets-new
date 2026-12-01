@@ -1,0 +1,185 @@
+# PUBLIC REPO: CC0 / public-domain / MIT sources only. Attribution-required (CC-BY) items, API-token sources
+# (Sketchfab, Freesound) and hand-added files live in the private sibling repo instead.
+#
+# Everything the workflow can fetch. One entry = one matrix job = one manifest in a release.
+#
+#   category   -> release tag "assets-<category>"
+#   license    -> normalised name (cc0, cc-by, mit, ...) or "per-item" (the handler reads it per asset)
+#   placeholder-> true for stylised / low-fidelity packs; shown in CATALOG.md so they never pass as final art
+#   private_only-> refuse to run unless the repo is private (terms-sensitive sources)
+#   requires_env-> repo secrets the source needs; sources without them are skipped, not failed
+#   max_items  -> "top N", so a first run stays small. Run with full=true to lift all caps.
+#   disabled   -> only runs when named explicitly in the "sources" input
+#
+# Add your own with the fetch-url workflow, or by appending an entry here.
+
+policy:
+  # Anything else is skipped (never silently stored). cc-by-sa / nc / nd are excluded on purpose.
+  allowed_licenses: [cc0, public-domain, mit]
+  part_size_mb: 1500     # each release zip stays under GitHub's 2 GiB asset limit
+  delay_s: 0.5
+
+sources:
+  # ------------------------------------------------------------------ characters / clothing
+
+  - id: makehuman-characters
+    category: characters
+    type: makehuman
+    license: per-item
+    delay: 3
+    credit: "MakeHuman community assets (static.makehumancommunity.org); CC-BY packs credit their authors inside the pack."
+    params:
+      include: 'makehuman_system_assets|makehuman_system_poses|skins\d+|eyebrows\d+|eyelashes\d+|(arms|cheek|ears|hands|nose)\d+|visemes\d+|faceunits\d+|haireditor|system_.*|bodyparts0[456]'
+
+  - id: makehuman-clothing
+    category: clothing
+    type: makehuman
+    license: per-item
+    delay: 3
+    credit: "MakeHuman community assets (static.makehumancommunity.org); CC-BY packs credit their authors inside the pack."
+    params:
+      include: '(shirts|pants|shoes|skirts|dress|suits|hats|glasses|gloves|masks|jewelry|hair|clothes_materials)\d+|underwear04'
+      exclude: 'suits02|dress0[23]'   # sci-fi/fantasy sets; remove this line if you want them
+
+  - id: rocketbox-avatars
+    category: characters
+    type: git_repo
+    license: mit
+    credit: "Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox), MIT licence."
+    params:
+      repo: microsoft/Microsoft-Rocketbox
+      paths: [Assets/Avatars]
+      item_depth: 2          # Adults|Children|Professions / <avatar>
+      author: Microsoft Rocketbox
+
+  - id: rocketbox-animations
+    category: animation
+    type: git_repo
+    license: mit
+    credit: "Microsoft Rocketbox animations (github.com/microsoft/Microsoft-Rocketbox), MIT licence."
+    params:
+      repo: microsoft/Microsoft-Rocketbox
+      paths: [Assets/Animations]
+      item_depth: 1          # three root-motion variants of the same clip set; trim with max_items if too big
+      author: Microsoft Rocketbox
+    # Combat-specific mocap (Mixamo, Rokoko, ActorCore) cannot be automated: see MANUAL_SOURCES.md.
+
+  - id: makehuman-equipment
+    category: weapons
+    type: makehuman
+    license: per-item
+    delay: 3
+    placeholder: true
+    note: "Low-poly MakeHuman-rigged equipment, not realistic hero weapons."
+    params:
+      include: 'equipment\d+'
+
+  - id: kenney-blasters
+    category: weapons
+    type: kenney
+    license: cc0
+    placeholder: true
+    note: "Stylised sci-fi blasters."
+    params: {packs: [blaster-kit]}
+
+  - id: kenney-vehicles
+    category: vehicles
+    type: kenney
+    license: cc0
+    placeholder: true
+    note: "Stylised low-poly cars."
+    params: {packs: [car-kit]}
+
+  - id: kenney-city
+    category: buildings
+    type: kenney
+    license: cc0
+    placeholder: true
+    note: "Stylised modular city kits; fine for blockout."
+    params:
+      packs: [city-kit-suburban, city-kit-commercial, city-kit-industrial, city-kit-roads, modular-buildings, furniture-kit]
+
+  - id: fps-kit-buildings
+    category: buildings
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Third-party compilation of Kenney (CC0) packs. Verify against the upstream Kenney licence."
+    params:
+      repo: petroulacl/fps-buildings-env-kit
+      paths: [buildings, props, military]
+      item_depth: 1
+      author: Kenney (via petroulacl/fps-buildings-env-kit)
+
+  - id: polyhaven-hdris
+    category: environments
+    type: polyhaven
+    license: cc0
+    credit: "Powered by Poly Haven (polyhaven.com), CC0."
+    params: {asset_type: hdris, resolution: 2k, max_items: 40, match: [urban, street, alley, night, overcast, sunset, indoor, forest, clear]}
+
+  - id: polyhaven-models
+    category: environments
+    type: polyhaven
+    license: cc0
+    credit: "Powered by Poly Haven (polyhaven.com), CC0."
+    params: {asset_type: models, resolution: 2k, formats: [gltf], max_items: 60, match: [urban, street, industrial, container, barrel, crate, furniture, vehicle, tree, rock, plant, props, decor]}
+
+  - id: fps-kit-vegetation
+    category: environments
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Quaternius Stylized Nature MegaKit (stylised)."
+    params: {repo: petroulacl/fps-buildings-env-kit, paths: [environment/vegetation], item_depth: 0, author: Quaternius}
+
+  - id: kenney-nature
+    category: environments
+    type: kenney
+    license: cc0
+    placeholder: true
+    params: {packs: [nature-kit]}
+
+  - id: ambientcg-materials
+    category: materials
+    type: ambientcg
+    license: cc0
+    credit: "Textures from ambientCG.com, CC0."
+    params:
+      searches:
+        - {type: Material, q: "asphalt",   attributes: [2K-JPG, 1K-JPG], max_items: 12}
+        - {type: Material, q: "concrete",  attributes: [2K-JPG, 1K-JPG], max_items: 15}
+        - {type: Material, q: "brick",     attributes: [2K-JPG, 1K-JPG], max_items: 12}
+        - {type: Material, q: "metal",     attributes: [2K-JPG, 1K-JPG], max_items: 15}
+        - {type: Material, q: "wood",      attributes: [2K-JPG, 1K-JPG], max_items: 12}
+        - {type: Material, q: "fabric",    attributes: [2K-JPG, 1K-JPG], max_items: 10}
+        - {type: Material, q: "leather",   attributes: [2K-JPG, 1K-JPG], max_items: 6}
+        - {type: Material, q: "ground",    attributes: [2K-JPG, 1K-JPG], max_items: 12}
+        - {type: Material, q: "paving",    attributes: [2K-JPG, 1K-JPG], max_items: 8}
+        - {type: Material, q: "plaster",   attributes: [2K-JPG, 1K-JPG], max_items: 8}
+        - {type: Material, q: "tiles",     attributes: [2K-JPG, 1K-JPG], max_items: 8}
+        - {type: Material, q: "rust",      attributes: [2K-JPG, 1K-JPG], max_items: 6}
+        - {type: Material, q: "skin",      attributes: [2K-JPG, 1K-JPG], max_items: 4}
+
+  - id: polyhaven-textures
+    category: materials
+    type: polyhaven
+    license: cc0
+    credit: "Powered by Poly Haven (polyhaven.com), CC0."
+    params: {asset_type: textures, resolution: 2k, max_items: 60, match: [concrete, asphalt, brick, metal, wood, fabric, floor, wall, rock, ground, plaster, tiles]}
+
+  - id: kenney-audio
+    category: audio
+    type: kenney
+    license: cc0
+    placeholder: true
+    note: "Short stylised game SFX packs; good filler, not cinematic."
+    params: {packs: [impact-sounds, interface-sounds, sci-fi-sounds, rpg-audio, digital-audio, music-jingles]}
+
+  - id: kenney-effects
+    category: effects
+    type: kenney
+    license: cc0
+    placeholder: true
+    note: "2D particle sprites (smoke, sparks, flames); use as a starting point for Godot particles."
+    params: {packs: [particle-pack]}

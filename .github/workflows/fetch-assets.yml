@@ -1,0 +1,110 @@
+name: Fetch assets
+
+# Run this from the Actions tab: "Fetch assets" -> "Run workflow".
+# First run: leave dry_run ticked to see what would be downloaded; then untick it.
+on:
+  workflow_dispatch:
+    inputs:
+      categories:
+        description: "Categories, comma separated (blank = all). characters, clothing, animation, weapons, vehicles, buildings, environments, materials, audio, effects, tools"
+        required: false
+        default: ""
+      sources:
+        description: "Source ids, comma separated (blank = every source in the chosen categories). See sources.yml"
+        required: false
+        default: ""
+      dry_run:
+        description: "Only list what would be downloaded"
+        type: boolean
+        default: true
+      full:
+        description: "Ignore the max_items caps (can be many GB)"
+        type: boolean
+        default: false
+      refresh:
+        description: "Re-download items that are already stored"
+        type: boolean
+        default: false
+  # Uncomment to pick up new releases / new assets every Monday (runs with the max_items caps, real download):
+  # schedule:
+  #   - cron: "17 3 * * 1"
+
+permissions:
+  contents: write   # create releases and upload their assets
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - id: plan
+        env:
+          CATEGORIES: ${{ inputs.categories }}
+          SOURCES: ${{ inputs.sources }}
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+          FREESOUND_API_KEY: ${{ secrets.FREESOUND_API_KEY }}
+        run: |
+          python fetch_assets.py list --available-only --format github-matrix \
+            --category "$CATEGORIES" --only "$SOURCES" | tee -a "$GITHUB_OUTPUT"
+
+  fetch:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    # Two runs of the same source must never write its manifest at the same time.
+    concurrency:
+      group: assets-${{ matrix.source }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Fetch ${{ matrix.source }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ matrix.source }}
+          FLAGS: ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.refresh && '--refresh' || '' }} ${{ inputs.full && '--full' || '' }}
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+          FREESOUND_API_KEY: ${{ secrets.FREESOUND_API_KEY }}
+        run: python fetch_assets.py fetch --only "$SOURCE" $FLAGS
+      - name: Keep the dry-run reports
+        if: always() && inputs.dry_run
+        uses: actions/upload-artifact@v4
+        with:
+          name: dry-run-${{ matrix.source }}
+          path: dry-run/
+          if-no-files-found: ignore
+
+  catalog:
+    needs: [plan, fetch]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' && !inputs.dry_run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python fetch_assets.py catalog --upload
