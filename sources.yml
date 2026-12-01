@@ -172,6 +172,18 @@ sources:
     credit: "Powered by Poly Haven (polyhaven.com), CC0."
     params: {asset_type: textures, resolution: 2k, max_items: 60, match: [concrete, asphalt, brick, metal, wood, fabric, floor, wall, rock, ground, plaster, tiles]}
 
+  - id: quaternius-ual
+    category: animation
+    type: git_repo
+    license: cc0
+    note: "Quaternius Universal Animation Library 1 (120 clips) and 2 (134 clips): punches, kick, dodges, hit reactions, death, sword light/regular/heavy combos, block, shield, bow, pistol, spells, zombie set. One shared skeleton; GLB/FBX/Blend."
+    credit: "Universal Animation Library 1 & 2 by Quaternius (quaternius.com), CC0 1.0. Fetched from the community mirror github.com/tilakpatell/tilakverse-assets; each pack carries Quaternius's own License.txt."
+    params:
+      repo: tilakpatell/tilakverse-assets
+      paths: [quaternius/universal-animation-library, quaternius/universal-animation-library-2]
+      item_depth: 0
+      author: Quaternius
+
   - id: kenney-audio
     category: audio
     type: git_repo
