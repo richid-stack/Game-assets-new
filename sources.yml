@@ -10,6 +10,8 @@
 #   requires_env-> repo secrets the source needs; sources without them are skipped, not failed
 #   max_items  -> "top N", so a first run stays small. Run with full=true to lift all caps.
 #   disabled   -> only runs when named explicitly in the "sources" input
+#                 (all kenney-* sources are disabled: kenney.nl's robots.txt does not allow automated fetching,
+#                 and the fetcher honours robots.txt. Download those CC0 packs by hand, see MANUAL_SOURCES.md.)
 #
 # Add your own with the fetch-url workflow, or by appending an entry here.
 
@@ -77,6 +79,7 @@ sources:
   - id: kenney-blasters
     category: weapons
     type: kenney
+    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
     license: cc0
     placeholder: true
     note: "Stylised sci-fi blasters."
@@ -85,6 +88,7 @@ sources:
   - id: kenney-vehicles
     category: vehicles
     type: kenney
+    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
     license: cc0
     placeholder: true
     note: "Stylised low-poly cars."
@@ -93,6 +97,7 @@ sources:
   - id: kenney-city
     category: buildings
     type: kenney
+    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
     license: cc0
     placeholder: true
     note: "Stylised modular city kits; fine for blockout."
@@ -136,6 +141,7 @@ sources:
   - id: kenney-nature
     category: environments
     type: kenney
+    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
     license: cc0
     placeholder: true
     params: {packs: [nature-kit]}
@@ -171,6 +177,7 @@ sources:
   - id: kenney-audio
     category: audio
     type: kenney
+    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
     license: cc0
     placeholder: true
     note: "Short stylised game SFX packs; good filler, not cinematic."
@@ -179,6 +186,7 @@ sources:
   - id: kenney-effects
     category: effects
     type: kenney
+    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
     license: cc0
     placeholder: true
     note: "2D particle sprites (smoke, sparks, flames); use as a starting point for Godot particles."

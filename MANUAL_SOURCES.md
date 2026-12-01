@@ -16,6 +16,21 @@ library with `python fetch_assets.py add ...` (see README) so they get a manifes
 
 Your own note applies here: collect **reactions, knockdowns, recoveries and transitions**, not just attacks.
 
+## Kenney packs (CC0)
+
+The `kenney-*` sources in `sources.yml` are **disabled**: kenney.nl's `robots.txt` does not allow automated
+fetching of its pages, and the fetcher honours robots.txt on purpose. The packs themselves are CC0, so download
+them by hand from kenney.nl and push them in with `python fetch_assets.py add ...`:
+
+| Pack(s) | Category |
+|---|---|
+| `blaster-kit` | weapons |
+| `car-kit` | vehicles |
+| `city-kit-suburban`, `city-kit-commercial`, `city-kit-industrial`, `city-kit-roads`, `modular-buildings`, `furniture-kit` | buildings |
+| `nature-kit` | environments |
+| `impact-sounds`, `interface-sounds`, `sci-fi-sounds`, `rpg-audio`, `digital-audio`, `music-jingles` | audio |
+| `particle-pack` | effects |
+
 ## Characters, faces, hair, clothing
 
 | Source | Notes |
