@@ -35,10 +35,9 @@ def test_select_filters(monkeypatch):
     monkeypatch.delenv("FREESOUND_API_KEY", raising=False)
     avail = {s["id"] for s in cli.select(cfg, available_only=True)}
     assert "polyhaven-hdris" in avail and "sketchfab-weapons" not in avail and "freesound-combat" not in avail
-    # kenney.nl's robots.txt forbids automated fetching: disabled sources never run unless named explicitly
-    assert not any(i.startswith("kenney-") for i in avail)
-    assert cli.select(cfg, categories="effects") == []
-    assert [s["id"] for s in cli.select(cfg, only="kenney-effects")] == ["kenney-effects"]
+    # Kenney packs come from a git mirror (kenney.nl itself forbids automated fetching in robots.txt)
+    assert "kenney-city" in avail
+    assert [s["id"] for s in cli.select(cfg, categories="effects")] == ["kenney-effects"]
     with pytest.raises(SystemExit):
         cli.select(cfg, only="nope")
 
@@ -56,10 +55,10 @@ def test_workflows_parse_and_use_safe_patterns():
 
 def test_matrix_output(capsys, monkeypatch):
     monkeypatch.delenv("SKETCHFAB_TOKEN", raising=False)
-    cli.main(["--sources", str(ROOT / "sources.yml"), "list", "--available-only", "--only", "polyhaven-hdris",
+    cli.main(["--sources", str(ROOT / "sources.yml"), "list", "--available-only", "--category", "effects",
               "--format", "github-matrix"])
     out = capsys.readouterr().out.splitlines()
-    assert json.loads(out[0].removeprefix("matrix="))["include"][0] == {"source": "polyhaven-hdris"} and out[1] == "count=1"
+    assert json.loads(out[0].removeprefix("matrix="))["include"][0] == {"source": "kenney-effects"} and out[1] == "count=1"
 
 
 def test_adhoc_requires_allowed_or_accepted_license(tmp_path, monkeypatch):
@@ -141,3 +140,8 @@ def test_catalog_render():
     assert "| sf | 2 |" in out["catalog_md"] and "Total: 3 items" in out["catalog_md"]
     assert "Pistol — Ann — cc-by — https://s/1" in out["credits_md"] and "Powered by Poly Haven" in out["credits_md"]
     assert "sf/sf-2: cc-by-nc" in out["credits_md"]       # flagged for manual review
+
+
+def test_no_source_scrapes_kenney_nl_directly():
+    cfg = cli.load_config(ROOT / "sources.yml")
+    assert all(s["type"] != "kenney" for s in cfg["sources"]), "kenney.nl robots.txt forbids automated fetching"

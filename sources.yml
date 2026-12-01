@@ -10,8 +10,6 @@
 #   requires_env-> repo secrets the source needs; sources without them are skipped, not failed
 #   max_items  -> "top N", so a first run stays small. Run with full=true to lift all caps.
 #   disabled   -> only runs when named explicitly in the "sources" input
-#                 (all kenney-* sources are disabled: kenney.nl's robots.txt does not allow automated fetching,
-#                 and the fetcher honours robots.txt. Download those CC0 packs by hand, see MANUAL_SOURCES.md.)
 #
 # Add your own with the fetch-url workflow, or by appending an entry here.
 
@@ -78,31 +76,30 @@ sources:
 
   - id: kenney-blasters
     category: weapons
-    type: kenney
-    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
+    type: git_repo
     license: cc0
     placeholder: true
-    note: "Stylised sci-fi blasters."
-    params: {packs: [blaster-kit]}
+    note: "Kenney Weapon Pack (38 stylised 3D weapons, OBJ). Stands in for the blaster-kit, which the mirror does not have."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own License.txt."
+    params: {repo: ETdoFresh/kenney.nl, paths: [weaponpack_assets], item_depth: 0, author: Kenney (kenney.nl)}
 
   - id: kenney-vehicles
     category: vehicles
-    type: kenney
-    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
+    type: git_repo
     license: cc0
     placeholder: true
-    note: "Stylised low-poly cars."
-    params: {packs: [car-kit]}
+    note: "Stylised low-poly cars (Kenney Car Kit 1.4: GLB/FBX/OBJ)."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own License.txt."
+    params: {repo: ETdoFresh/kenney.nl, paths: [carkit_v1.4], item_depth: 0, author: Kenney (kenney.nl)}
 
   - id: kenney-city
     category: buildings
-    type: kenney
-    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
+    type: git_repo
     license: cc0
     placeholder: true
-    note: "Stylised modular city kits; fine for blockout."
-    params:
-      packs: [city-kit-suburban, city-kit-commercial, city-kit-industrial, city-kit-roads, modular-buildings, furniture-kit]
+    note: "Stylised modular buildings, furniture and 3D roads; fine for blockout. The suburban/commercial/industrial city kits are not in the mirror."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own License.txt."
+    params: {repo: ETdoFresh/kenney.nl, paths: [kenney_modularbuildings_updated, furniturekit_updated, kenney_3droadpack_updated], item_depth: 0, author: Kenney (kenney.nl)}
 
   - id: fps-kit-buildings
     category: buildings
@@ -140,11 +137,12 @@ sources:
 
   - id: kenney-nature
     category: environments
-    type: kenney
-    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
+    type: git_repo
     license: cc0
     placeholder: true
-    params: {packs: [nature-kit]}
+    note: "Kenney Nature Kit 2.1 (stylised)."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own License.txt."
+    params: {repo: ETdoFresh/kenney.nl, paths: [kenney_natureKit_2.1], item_depth: 0, author: Kenney (kenney.nl)}
 
   - id: ambientcg-materials
     category: materials
@@ -176,18 +174,18 @@ sources:
 
   - id: kenney-audio
     category: audio
-    type: kenney
-    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
+    type: git_repo
     license: cc0
     placeholder: true
-    note: "Short stylised game SFX packs; good filler, not cinematic."
-    params: {packs: [impact-sounds, interface-sounds, sci-fi-sounds, rpg-audio, digital-audio, music-jingles]}
+    note: "Short stylised game SFX packs; good filler, not cinematic. Sci-fi sounds are not in the mirror."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own License.txt."
+    params: {repo: ETdoFresh/kenney.nl, paths: [kenney_impactsounds, kenney_interfacesounds, kenney_digitalaudio, kenney_rpgaudio, kenney_musicjingles], item_depth: 0, author: Kenney (kenney.nl)}
 
   - id: kenney-effects
     category: effects
-    type: kenney
-    disabled: true   # kenney.nl robots.txt forbids automated fetching; download by hand (MANUAL_SOURCES.md)
+    type: git_repo
     license: cc0
     placeholder: true
     note: "2D particle sprites (smoke, sparks, flames); use as a starting point for Godot particles."
-    params: {packs: [particle-pack]}
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own License.txt."
+    params: {repo: ETdoFresh/kenney.nl, paths: [particlePack_1.1], item_depth: 0, author: Kenney (kenney.nl)}
