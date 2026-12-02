@@ -1,0 +1,81 @@
+name: Previews
+
+# Run this from the Actions tab: "Previews" -> "Run workflow".
+# Makes quick-look contact sheets (model renders, audio spectrograms + 4 s clips, texture thumbnails)
+# of what is already stored, and uploads them to the repo's "previews" release so you can judge quality
+# without downloading gigabytes. It never changes the stored assets.
+on:
+  workflow_dispatch:
+    inputs:
+      categories:
+        description: "Categories, comma separated (blank = all)"
+        required: false
+        default: ""
+      sources:
+        description: "Source ids, comma separated (blank = every source in the chosen categories)"
+        required: false
+        default: ""
+      max_items:
+        description: "Assets sampled per source"
+        required: false
+        default: "24"
+
+permissions:
+  contents: write   # create/update the "previews" release
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - id: plan
+        env:
+          CATEGORIES: ${{ inputs.categories }}
+          SOURCES: ${{ inputs.sources }}
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+          FREESOUND_API_KEY: ${{ secrets.FREESOUND_API_KEY }}
+        run: |
+          python fetch_assets.py list --available-only --format github-matrix \
+            --category "$CATEGORIES" --only "$SOURCES" | tee -a "$GITHUB_OUTPUT"
+
+  preview:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    concurrency:
+      group: preview-${{ matrix.source }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pillow
+      - name: Install Blender
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq blender
+          blender --version | head -1
+      - name: Build previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ matrix.source }}
+          MAX_ITEMS: ${{ inputs.max_items }}
+        run: python tools/preview.py --repo "$GITHUB_REPOSITORY" --source "$SOURCE" --max "$MAX_ITEMS"
