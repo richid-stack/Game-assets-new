@@ -130,3 +130,21 @@ def test_release_get_manifest_real_errors_still_raise(monkeypatch):
     monkeypatch.setattr(core, "_gh", lambda *a: subprocess.CompletedProcess(a, 1, "", "HTTP 401: bad credentials"))
     with pytest.raises(core.SetupError):
         core.Release("o/r", "materials").get_manifest("src")
+
+
+def test_safe_extract_7z_sanitises_paths_and_extracts(tmp_path):
+    import py7zr
+
+    from assetlib import core
+
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.wav").write_bytes(b"RIFF")
+    arc = tmp_path / "pack.7z"
+    with py7zr.SevenZipFile(arc, "w") as z:
+        z.write(tmp_path / "src" / "a.wav", "sub/a.wav")
+    dest = tmp_path / "out"
+    dest.mkdir()
+    got = core.safe_extract(arc, dest)
+    assert [rel for _, rel in got] == ["sub/a.wav"]
+    assert (dest / "sub" / "a.wav").read_bytes() == b"RIFF"
+    assert not any(p.name.startswith(".extract") for p in dest.iterdir())

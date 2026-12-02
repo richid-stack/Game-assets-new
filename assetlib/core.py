@@ -116,8 +116,33 @@ def safe_rel(path: str) -> str:
     return "/".join(parts) or "_"
 
 
+def _safe_extract_7z(archive: Path, dest: Path, max_bytes: int) -> list[tuple[Path, str]]:
+    """Extract a .7z into dest (via a scratch dir), sanitising every path and refusing absurd expansion."""
+    import py7zr
+    out: list[tuple[Path, str]] = []
+    scratch = dest / f".extract-{archive.stem[:20]}"
+    scratch.mkdir(parents=True, exist_ok=True)
+    try:
+        with py7zr.SevenZipFile(archive) as z:
+            if sum(f.uncompressed for f in z.list() if not f.is_directory) > max_bytes:
+                raise ValueError(f"{archive.name} would expand beyond {max_bytes // 1024**3} GiB")
+            z.extractall(path=scratch)
+        for src in sorted(scratch.rglob("*")):
+            if src.is_file() and not src.is_symlink():
+                rel = safe_rel(str(src.relative_to(scratch)))
+                target = dest / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), target)
+                out.append((target, rel))
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    return out
+
+
 def safe_extract(zip_path: Path, dest: Path, max_bytes: int = 8 * 1024**3) -> list[tuple[Path, str]]:
-    """Extract a zip into dest, refusing path escapes and absurd expansion. Returns (path, rel) pairs."""
+    """Extract a zip or 7z into dest, refusing path escapes and absurd expansion. Returns (path, rel) pairs."""
+    if zip_path.suffix.lower() == ".7z":
+        return _safe_extract_7z(zip_path, dest, max_bytes)
     out: list[tuple[Path, str]] = []
     with zipfile.ZipFile(zip_path) as z:
         if sum(i.file_size for i in z.infolist()) > max_bytes:

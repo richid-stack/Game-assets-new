@@ -275,6 +275,28 @@ sources:
     credit: "Kenney (kenney.nl), CC0 1.0 (pack's own License.txt). Fetched from github.com/Robj1925/free-sfx-library, which records each source's CC0 licence text."
     params: {repo: Robj1925/free-sfx-library, paths: [sounds/lavender-cc0-sounds/sci-fi-sounds], item_depth: 0}
 
+  - id: thirdperson-shooter-anims
+    category: animation
+    type: git_repo
+    license: public-domain
+    note: "Humanoid FBX sets: default locomotion + deaths/hit reactions, revolver (aim, shoot, reload, crouch, 9 aim-direction idles) and 2 shotgun clips. Built for Unity Mecanim: needs retargeting to our skeleton. No rifle."
+    credit: "ZenXChaos / Montray Davis (github.com/ZenXChaos/ThirdPersonShooter-AnimationSets), Unlicense (public domain)."
+    params: {repo: ZenXChaos/ThirdPersonShooter-AnimationSets, paths: [DefaultAnims, RevolverAnims, ShotgunAnims], item_depth: 0, author: ZenXChaos}
+
+  - id: oga-free-firearm-sfx
+    category: audio
+    type: url_list
+    license: cc0
+    note: "Real recorded firearm sounds (gunshots, mechanics, mag loads, dry fires), prepared/drag-and-drop version. Metadata inside the files."
+    credit: "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney (Still North Media), CC0 1.0 'no rights reserved'. Via opengameart.org/content/the-free-firearm-sound-library."
+    params:
+      item: oga-free-firearm-sfx
+      title: The Free Firearm Sound Library (prepared)
+      author: "Ben Jaszczak et al."
+      source_url: https://opengameart.org/content/the-free-firearm-sound-library
+      urls:
+        - {url: "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z", rel: "Prepared SFX Library.7z", unzip: true}
+
   - id: kenney-audio
     category: audio
     type: git_repo
