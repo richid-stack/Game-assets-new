@@ -9,7 +9,7 @@ import os
 import subprocess
 from pathlib import Path
 
-LICENSE_NAMES = ("license", "licence", "copying", "notice")
+LICENSE_NAMES = ("license", "licence", "copying", "notice", "attribution")
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:
