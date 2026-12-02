@@ -314,3 +314,76 @@ sources:
     note: "2D particle sprites (smoke, sparks, flames); use as a starting point for Godot particles."
     credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own License.txt."
     params: {repo: ETdoFresh/kenney.nl, paths: [particlePack_1.1], item_depth: 0, author: Kenney (kenney.nl)}
+
+  # ------------------------------------------------------------------ more CC0 packs (Kenney mirror + VFX textures)
+
+  - id: kenney-ui
+    category: tools
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "HUD/menu building blocks: UI panels, on-screen controls, crosshairs, 1,200+ game icons, fonts."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own licence file."
+    params: {repo: ETdoFresh/kenney.nl, paths: [uipack_fixed, onscreencontrols, crosshairpack_kenney, gameicons, gameicons-expansion, kenney_fontpackage], item_depth: 0, author: Kenney (kenney.nl)}
+
+  - id: kenney-voice-ui-audio
+    category: audio
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Menu/HUD click sounds and short announcer-style voice lines. Filler quality."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own licence file."
+    params: {repo: ETdoFresh/kenney.nl, paths: [kenney_uiaudio, kenney_voiceoverfighter, kenney_voiceoverpack], item_depth: 0, author: Kenney (kenney.nl)}
+
+  - id: kenney-characters
+    category: characters
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Stylised rigged/animated characters and modular character parts. Useful as test dummies and NPC blockouts, not photoreal."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own licence file."
+    params: {repo: ETdoFresh/kenney.nl, paths: [animated-characters-1, animated-characters-2, modularcharacters], item_depth: 0, author: Kenney (kenney.nl)}
+
+  - id: kenney-watercraft
+    category: vehicles
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Stylised boats, canoes, ships and dock pieces for harbour/coast scenes."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own licence file."
+    params: {repo: ETdoFresh/kenney.nl, paths: [kenney_watercraft_updated], item_depth: 0, author: Kenney (kenney.nl)}
+
+  - id: kenney-textures
+    category: materials
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Blockout/prototype and road textures."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own licence file."
+    params: {repo: ETdoFresh/kenney.nl, paths: [kenney_prototypetextures, kenney_roadtextures_2], item_depth: 0, author: Kenney (kenney.nl)}
+
+  - id: kenney-foliage
+    category: environments
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Stylised foliage models."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own licence file."
+    params: {repo: ETdoFresh/kenney.nl, paths: [kenney_foliagepack], item_depth: 0, author: Kenney (kenney.nl)}
+
+  - id: kenney-smoke
+    category: effects
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Smoke particle sprites."
+    credit: "Kenney (kenney.nl), CC0 1.0. Fetched from the community mirror github.com/ETdoFresh/kenney.nl; each pack carries Kenney's own licence file."
+    params: {repo: ETdoFresh/kenney.nl, paths: [smokeparticleassets], item_depth: 0, author: Kenney (kenney.nl)}
+
+  - id: godot-vfx-textures
+    category: effects
+    type: git_repo
+    license: cc0
+    note: "Particle and VFX textures plus Godot materials (flames, smoke, sparks, flares, shockwaves)."
+    credit: "RPicster, CC0 1.0 (github.com/RPicster/Godot-particle-and-vfx-textures)."
+    params: {repo: RPicster/Godot-particle-and-vfx-textures, paths: [textures, materials], item_depth: 0, author: RPicster}
