@@ -236,7 +236,9 @@ def main() -> int:
             n = preview_images(files, sheet)
         print(f"{args.source}: {n} previews")
         if n == 0:
-            return 1
+            # e.g. animation packs that hold only a skeleton and clips, no mesh to draw
+            print(f"{args.source}: nothing drawable (no meshes / unreadable files)")
+            return 0
         outputs = [o for o in outputs if o.exists()]
         if not args.no_upload:
             upload(args.repo, outputs)
