@@ -191,6 +191,89 @@ sources:
       paths: [quaternius/universal-animation-library, quaternius/universal-animation-library-2]
       item_depth: 0
       author: Quaternius
+  - id: shooter-lib-weapons
+    category: weapons
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Stylised GLB weapons: Kenney blaster kit and weapon pack, Quaternius 50 low-poly guns (55 models). Fills the missing blaster-kit."
+    credit: "Kenney (kenney.nl) and Quaternius (quaternius.com), CC0 1.0. Repackaged as GLB by github.com/Touhid-HZ/shooter-asset-library (its ATTRIBUTION.md lists each source pack)."
+    params: {repo: Touhid-HZ/shooter-asset-library, paths: [assets/weapons], item_depth: 0, author: "Kenney / Quaternius"}
+
+  - id: shooter-lib-buildings
+    category: buildings
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Kenney city commercial/industrial/suburban/roads, factory, retro-urban and modular buildings plus Quaternius downtown megakit and modular street (901 GLBs). Fills the missing city kits."
+    credit: "Kenney (kenney.nl) and Quaternius (quaternius.com), CC0 1.0. Repackaged as GLB by github.com/Touhid-HZ/shooter-asset-library (its ATTRIBUTION.md lists each source pack)."
+    params: {repo: Touhid-HZ/shooter-asset-library, paths: [assets/buildings], item_depth: 0, author: "Kenney / Quaternius"}
+
+  - id: shooter-lib-vehicles
+    category: vehicles
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Kenney car, racing, train and watercraft (port boats) plus Quaternius cars (480 GLBs)."
+    credit: "Kenney (kenney.nl) and Quaternius (quaternius.com), CC0 1.0. Repackaged as GLB by github.com/Touhid-HZ/shooter-asset-library (its ATTRIBUTION.md lists each source pack)."
+    params: {repo: Touhid-HZ/shooter-asset-library, paths: [assets/vehicles], item_depth: 0, author: "Kenney / Quaternius"}
+
+  - id: shooter-lib-props
+    category: environments
+    type: git_repo
+    license: cc0
+    placeholder: true
+    note: "Kenney survival, furniture, mini-market and food props (440 GLBs)."
+    credit: "Kenney (kenney.nl) and Quaternius (quaternius.com), CC0 1.0. Repackaged as GLB by github.com/Touhid-HZ/shooter-asset-library (its ATTRIBUTION.md lists each source pack)."
+    params: {repo: Touhid-HZ/shooter-asset-library, paths: [assets/props], item_depth: 0, author: "Kenney / Quaternius"}
+
+  - id: sfx-warfork-sounds-a
+    category: audio
+    type: git_repo
+    license: cc0
+    note: "Warfork arena-shooter sounds: weapon fire/impacts/explosions, player pain/footsteps, world and ambient. Game-style, not real recordings."
+    credit: "Team Forbidden (Warfork), CC0 1.0. Fetched from github.com/Robj1925/free-sfx-library, which records each source's CC0 licence text."
+    params: {repo: Robj1925/free-sfx-library, paths: [sounds/lavender-cc0-sounds/warfork-cc0/sounds/weapons, sounds/lavender-cc0-sounds/warfork-cc0/sounds/players, sounds/lavender-cc0-sounds/warfork-cc0/sounds/world, sounds/lavender-cc0-sounds/warfork-cc0/sounds/ambient, sounds/lavender-cc0-sounds/warfork-cc0/sounds/items, sounds/lavender-cc0-sounds/warfork-cc0/sounds/misc, sounds/lavender-cc0-sounds/warfork-cc0/sounds/movers, sounds/lavender-cc0-sounds/warfork-cc0/sounds/bomb], item_depth: 0}
+
+  - id: sfx-warfork-music
+    category: audio
+    type: git_repo
+    license: cc0
+    note: "Nine short electronic music tracks (fvi-*) from Warfork."
+    credit: "Team Forbidden (Warfork), CC0 1.0. Fetched from github.com/Robj1925/free-sfx-library, which records each source's CC0 licence text."
+    params: {repo: Robj1925/free-sfx-library, paths: [sounds/lavender-cc0-sounds/warfork-cc0/music], item_depth: 0}
+
+  - id: sfx-plinkfx
+    category: audio
+    type: git_repo
+    license: cc0
+    note: "180 game SFX incl. footsteps, explosions, impacts, alerts (synthesised, not recorded)."
+    credit: "Maximilian Feix (plinkfx), CC0 1.0 sounds. Fetched from github.com/Robj1925/free-sfx-library, which records each source's CC0 licence text."
+    params: {repo: Robj1925/free-sfx-library, paths: [sounds/plinkfx], item_depth: 0}
+
+  - id: sfx-ambience
+    category: audio
+    type: git_repo
+    license: cc0
+    note: "City, wind, eerie and alarm ambience loops."
+    credit: "garsipal (Red Eclipse) and Maximiliano Stradex, CC0. Fetched from github.com/Robj1925/free-sfx-library, which records each source's CC0 licence text."
+    params: {repo: Robj1925/free-sfx-library, paths: [sounds/redeclipse-ambience, sounds/lavender-cc0-sounds/Maximiliano-Stradex-Ambient], item_depth: 0}
+
+  - id: sfx-kit-soundkit
+    category: audio
+    type: git_repo
+    license: cc0
+    note: "General SFX incl. cinematic hits, booms and bass, plus music beds."
+    credit: "Wyzowl (sfx-kit) and Soundza (soundkit), CC0 1.0. Fetched from github.com/Robj1925/free-sfx-library, which records each source's CC0 licence text."
+    params: {repo: Robj1925/free-sfx-library, paths: [sounds/sfx-kit, sounds/soundkit], item_depth: 0}
+
+  - id: sfx-kenney-scifi
+    category: audio
+    type: git_repo
+    license: cc0
+    note: "Kenney Sci-fi Sounds (73 files): the pack the Kenney mirror lacked."
+    credit: "Kenney (kenney.nl), CC0 1.0 (pack's own License.txt). Fetched from github.com/Robj1925/free-sfx-library, which records each source's CC0 licence text."
+    params: {repo: Robj1925/free-sfx-library, paths: [sounds/lavender-cc0-sounds/sci-fi-sounds], item_depth: 0}
 
   - id: kenney-audio
     category: audio
