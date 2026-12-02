@@ -20,7 +20,12 @@ def _import(path: str) -> None:
     if low.endswith((".glb", ".gltf")):
         bpy.ops.import_scene.gltf(filepath=path)
     elif low.endswith(".fbx"):
-        bpy.ops.import_scene.fbx(filepath=path)
+        import os
+        try:
+            bpy.ops.import_scene.fbx(filepath=path)
+        except AttributeError:  # some Blender builds want the multi-file form
+            bpy.ops.import_scene.fbx(directory=os.path.dirname(path) + os.sep,
+                                     files=[{"name": os.path.basename(path)}])
     elif low.endswith(".obj"):
         bpy.ops.wm.obj_import(filepath=path)
     else:
