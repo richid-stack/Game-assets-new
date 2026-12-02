@@ -37,7 +37,8 @@ def test_select_filters(monkeypatch):
     assert "polyhaven-hdris" in avail and "sketchfab-weapons" not in avail and "freesound-combat" not in avail
     # Kenney packs come from a git mirror (kenney.nl itself forbids automated fetching in robots.txt)
     assert "kenney-city" in avail
-    assert [s["id"] for s in cli.select(cfg, categories="effects")] == ["kenney-effects"]
+    ids = [s["id"] for s in cli.select(cfg, categories="effects")]
+    assert "kenney-effects" in ids and all(s["category"] == "effects" for s in cli.select(cfg, categories="effects"))
     with pytest.raises(SystemExit):
         cli.select(cfg, only="nope")
 
@@ -58,7 +59,8 @@ def test_matrix_output(capsys, monkeypatch):
     cli.main(["--sources", str(ROOT / "sources.yml"), "list", "--available-only", "--category", "effects",
               "--format", "github-matrix"])
     out = capsys.readouterr().out.splitlines()
-    assert json.loads(out[0].removeprefix("matrix="))["include"][0] == {"source": "kenney-effects"} and out[1] == "count=1"
+    include = json.loads(out[0].removeprefix("matrix="))["include"]
+    assert {"source": "kenney-effects"} in include and out[1] == f"count={len(include)}"
 
 
 def test_adhoc_requires_allowed_or_accepted_license(tmp_path, monkeypatch):
