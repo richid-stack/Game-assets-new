@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 
 REPO="${GITHUB_REPOSITORY:-richid-stack/Game-assets-new}"
 URL="https://github.com/${REPO}/releases/download/assets-materials/polyhaven-textures.part-001.zip"
-SETS=(rocky_terrain_02 rock_boulder_dry rock_face_03)
+SETS=(rocky_terrain_02 rock_boulder_dry rock_face_03 metal_plate rusty_metal_02)
 
 missing=0
 for s in "${SETS[@]}"; do
