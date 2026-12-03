@@ -4,10 +4,10 @@ name: Kaggle GPU job
 # in the "kaggle-output" release.
 #
 # One-time setup (needs a Kaggle account that is phone-verified so GPU + internet are allowed):
-#   Kaggle -> Settings -> create an API token, then in this repo:
-#   Settings -> Secrets and variables -> Actions -> New repository secret:
-#     KAGGLE_USERNAME = your Kaggle username
-#     KAGGLE_KEY      = the API key from the token
+#   Kaggle -> Settings -> API -> create a new token (the long string that starts with KGAT_), then
+#   in this repo: Settings -> Secrets and variables -> Actions -> New repository secret:
+#     KAGGLE_API_TOKEN = that token
+#     KAGGLE_USERNAME  = your Kaggle username (only needed if the job cannot read it from the token)
 on:
   workflow_dispatch:
     inputs:
@@ -32,8 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME_SECRET: ${{ secrets.KAGGLE_USERNAME }}
       DIR: ${{ inputs.notebook_dir }}
       ACC: ${{ inputs.accelerator }}
       MAX_MIN: ${{ inputs.max_minutes }}
@@ -42,18 +42,28 @@ jobs:
 
       - name: Check Kaggle secrets
         run: |
-          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
-            echo "Add the KAGGLE_USERNAME and KAGGLE_KEY repository secrets first (see the top of this file)."
+          if [ -z "$KAGGLE_API_TOKEN" ]; then
+            echo "Add the KAGGLE_API_TOKEN repository secret first (see the top of this file)."
             exit 1
           fi
 
+      # The current kaggle package crashes on start without 'six', so install it explicitly.
       - name: Install Kaggle CLI
-        run: pip install -q kaggle
+        run: pip install -q kaggle six
 
       - name: Push the notebook (starts the GPU run)
         run: |
           set -e
-          sed -i "s/KAGGLE_USER/${KAGGLE_USERNAME}/" "$DIR/kernel-metadata.json"
+          user="$KAGGLE_USERNAME_SECRET"
+          if [ -z "$user" ]; then
+            user=$(kaggle config view 2>/dev/null | sed -n 's/^- username: //p' | head -1)
+          fi
+          if [ -z "$user" ] || [ "$user" = "None" ]; then
+            echo "Could not read your Kaggle username from the token. Add the KAGGLE_USERNAME repository secret."
+            exit 1
+          fi
+          echo "Kaggle user: $user"
+          sed -i "s/KAGGLE_USER/${user}/" "$DIR/kernel-metadata.json"
           slug=$(python -c "import json,sys; print(json.load(open('$DIR/kernel-metadata.json'))['id'])")
           echo "SLUG=$slug" >> "$GITHUB_ENV"
           kaggle kernels push -p "$DIR" --accelerator "$ACC"
@@ -66,7 +76,7 @@ jobs:
             echo "$(date -u +%T) $out"
             case "$out" in
               *COMPLETE*) break;;
-              *ERROR*|*CANCEL*) echo "Kaggle run did not succeed"; break;;
+              *ERROR*|*CANCEL*) echo "Kaggle run did not succeed"; echo "KAGGLE_FAILED=1" >> "$GITHUB_ENV"; break;;
             esac
             [ "$(date +%s)" -ge "$deadline" ] && { echo "Timed out waiting"; exit 1; }
             sleep 30
@@ -75,7 +85,8 @@ jobs:
       - name: Download output
         run: |
           mkdir -p kaggle-out
-          kaggle kernels output "$SLUG" -p kaggle-out
+          # On a failed run this may still return the log, which is the useful part.
+          kaggle kernels output "$SLUG" -p kaggle-out || echo "No output could be downloaded"
           ls -la kaggle-out
 
       - name: Publish to the kaggle-output release
@@ -86,5 +97,14 @@ jobs:
             --title "kaggle-output" --notes "Results from the Kaggle GPU job workflow."
           cd kaggle-out
           for f in *; do
-            [ -f "$f" ] && cp "$f" "../run${{ github.run_number }}-$f" && gh release upload kaggle-output "../run${{ github.run_number }}-$f" --clobber
+            if [ -f "$f" ]; then
+              cp "$f" "../run${{ github.run_number }}-$f"
+              gh release upload kaggle-output "../run${{ github.run_number }}-$f" --clobber
+            fi
           done
+
+      - name: Fail the job if Kaggle reported an error
+        if: env.KAGGLE_FAILED == '1'
+        run: |
+          echo "The Kaggle run failed. Any log it produced is in the kaggle-output release."
+          exit 1

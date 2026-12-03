@@ -24,8 +24,9 @@ PR first.
 ## Kaggle GPU one-time setup
 
 1. Kaggle account, phone-verified (needed for GPU and internet in notebooks).
-2. Kaggle -> Settings -> API -> create a token.
-3. Repo -> Settings -> Secrets and variables -> Actions -> add `KAGGLE_USERNAME` and `KAGGLE_KEY`.
+2. Kaggle -> Settings -> API -> create a new token (a long string starting with `KGAT_`; Kaggle shows it once).
+3. Repo -> Settings -> Secrets and variables -> Actions -> add `KAGGLE_API_TOKEN` (that token) and,
+   to be safe, `KAGGLE_USERNAME` (your Kaggle username; the job tries to read it from the token first).
 
 The Kaggle job has not been run end to end yet. Expect to fix small things on the first run.
 
