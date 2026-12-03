@@ -1,0 +1,81 @@
+name: Relay fetch
+
+# Downloads one public URL on a GitHub runner (which has open internet) and stores it in the
+# "relay" release, so it can be pulled from places that can only reach GitHub.
+#
+# Only use this for files you are allowed to redistribute: this repo is public, so anything
+# in its Releases is public too. Do NOT use it for Unity, Unreal, or any account-gated download.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "https:// URL of the file to fetch"
+        required: true
+      name:
+        description: "File name to store it under (no slashes)"
+        required: true
+      license_note:
+        description: "Licence / why it is OK to redistribute (kept in the release notes)"
+        required: true
+      confirm_redistributable:
+        description: "I confirm this file may be publicly redistributed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: relay-release
+      cancel-in-progress: false
+    steps:
+      - name: Check inputs
+        env:
+          URL: ${{ inputs.url }}
+          NAME: ${{ inputs.name }}
+          CONFIRM: ${{ inputs.confirm_redistributable }}
+        run: |
+          [ "$CONFIRM" = "true" ] || { echo "Tick 'confirm_redistributable' first."; exit 1; }
+          case "$URL" in https://*) ;; *) echo "URL must start with https://"; exit 1;; esac
+          case "$NAME" in */*|"") echo "name must be a plain file name"; exit 1;; esac
+
+      - name: Download
+        env:
+          URL: ${{ inputs.url }}
+          NAME: ${{ inputs.name }}
+        run: |
+          mkdir -p dl
+          curl -fL --retry 3 --retry-delay 5 -A "Mozilla/5.0 (game-assets relay)" -o "dl/$NAME" "$URL"
+          ls -la dl
+          sha256sum "dl/$NAME" | tee "dl/$NAME.sha256"
+
+      - name: Split if over 1.9 GB (release assets max out at 2 GB)
+        env:
+          NAME: ${{ inputs.name }}
+        run: |
+          cd dl
+          size=$(stat -c %s "$NAME")
+          if [ "$size" -gt 1990000000 ]; then
+            split -b 1900M -d --additional-suffix=.part "$NAME" "$NAME."
+            rm "$NAME"
+            echo "Split into parts. Rejoin with: cat $NAME.*.part > $NAME"
+          fi
+          ls -la
+
+      - name: Upload to the relay release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ inputs.url }}
+          NAME: ${{ inputs.name }}
+          LICENSE_NOTE: ${{ inputs.license_note }}
+        run: |
+          gh release view relay >/dev/null 2>&1 || gh release create relay \
+            --title "relay" --notes "Files fetched by the Relay fetch workflow. Each upload is listed below."
+          gh release upload relay dl/* --clobber
+          notes="$(gh release view relay --json body --jq .body)"
+          printf '%s\n\n- `%s` from %s — %s (%s)\n' "$notes" "$NAME" "$URL" "$LICENSE_NOTE" "$(date -u +%F)" > notes.txt
+          gh release edit relay --notes-file notes.txt

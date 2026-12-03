@@ -1,0 +1,70 @@
+name: Blender render
+
+# Renders a Blender Python scene with Cycles on the runner's 4 CPUs, using the official Blender
+# build (which has the OpenImageDenoise denoiser), and stores the PNG in the "renders" release.
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "Blender Python script in this repo"
+        required: false
+        default: "blender/planet.py"
+      samples:
+        description: "Cycles samples"
+        required: false
+        default: "128"
+      res_x:
+        description: "Width"
+        required: false
+        default: "1920"
+      res_y:
+        description: "Height"
+        required: false
+        default: "1080"
+      blender_url:
+        description: "Official Blender Linux tarball"
+        required: false
+        default: "https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz"
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blender
+        env:
+          BLENDER_URL: ${{ inputs.blender_url }}
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxrender1 libxxf86vm1 libxfixes3
+          curl -fL --retry 3 -o blender.tar.xz "$BLENDER_URL"
+          mkdir blender-dist
+          tar -xf blender.tar.xz -C blender-dist --strip-components=1
+          ./blender-dist/blender --version | head -2
+
+      - name: Render
+        env:
+          SCRIPT: ${{ inputs.script }}
+          SAMPLES: ${{ inputs.samples }}
+          RES_X: ${{ inputs.res_x }}
+          RES_Y: ${{ inputs.res_y }}
+          DENOISE: "1"
+        run: |
+          mkdir -p out
+          time ./blender-dist/blender -b -noaudio -P "$SCRIPT" -- "$PWD/out/render.png" "$SAMPLES"
+          ls -la out
+
+      - name: Publish to the renders release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view renders >/dev/null 2>&1 || gh release create renders \
+            --title "renders" --notes "Blender Cycles renders made by the Blender render workflow."
+          cp out/render.png "render-run${{ github.run_number }}.png"
+          gh release upload renders "render-run${{ github.run_number }}.png" --clobber

@@ -1,0 +1,62 @@
+name: Build game (Windows)
+
+# Exports game/ as a Windows .exe and puts it in the "game-builds" release.
+# Download it on any Windows PC from Releases -> game-builds, unzip, double-click. No install needed.
+on:
+  workflow_dispatch:
+    inputs:
+      godot_version:
+        description: "Godot release tag, e.g. 4.7.1-stable"
+        required: false
+        default: "4.7.1-stable"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GODOT_TAG: ${{ inputs.godot_version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot and export templates
+        run: |
+          set -e
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
+          curl -fL --retry 3 -o godot.zip "$base/Godot_v${GODOT_TAG}_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_TAG}_linux.x86_64" /usr/local/bin/godot
+          curl -fL --retry 3 -o templates.tpz "$base/Godot_v${GODOT_TAG}_export_templates.tpz"
+          unzip -q templates.tpz -d tpl
+          dir="$HOME/.local/share/godot/export_templates/${GODOT_TAG/-/.}"
+          mkdir -p "$dir"
+          mv tpl/templates/* "$dir"/
+          godot --headless --version
+
+      - name: Import project
+        run: godot --headless --path game --import || true
+
+      - name: Export Windows build
+        run: |
+          mkdir -p game/build
+          godot --headless --path game --export-release "Windows Desktop" build/UniverseGame.exe
+          ls -la game/build
+
+      - name: Zip
+        run: |
+          cd game/build
+          zip -9 "UniverseGame-windows.zip" *.exe
+          ls -la
+
+      - name: Publish to the game-builds release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view game-builds >/dev/null 2>&1 || gh release create game-builds \
+            --title "game-builds" --notes "Windows builds of game/. Newest file is UniverseGame-windows-latest.zip."
+          cp game/build/UniverseGame-windows.zip "UniverseGame-windows-run${{ github.run_number }}.zip"
+          cp game/build/UniverseGame-windows.zip "UniverseGame-windows-latest.zip"
+          gh release upload game-builds "UniverseGame-windows-run${{ github.run_number }}.zip" "UniverseGame-windows-latest.zip" --clobber
