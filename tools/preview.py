@@ -130,7 +130,11 @@ def make_sheet(cells: list[tuple[Path, str]], cell_w: int, cell_h: int, cols: in
 def preview_models(files: list[Path], work: Path, out: Path) -> int:
     jobs = [{"path": str(f), "out": str(work / f"r{i:03d}.png")} for i, f in enumerate(files)]
     (work / "jobs.json").write_text(json.dumps(jobs))
-    sh("blender", "-b", "-P", str(Path(__file__).with_name("blender_render.py")), "--", str(work / "jobs.json"), check=False)
+    try:  # a model that hangs Blender must not stall the whole job; keep whatever rendered so far
+        subprocess.run(["blender", "-b", "-P", str(Path(__file__).with_name("blender_render.py")), "--",
+                        str(work / "jobs.json")], check=False, text=True, timeout=20 * 60)
+    except subprocess.TimeoutExpired:
+        print("Blender timed out; using the renders finished so far")
     cells = [(Path(j["out"]), caption(f)) for j, f in zip(jobs, files) if Path(j["out"]).exists()]
     if cells:
         make_sheet(cells, 320, 320, 6, out)
