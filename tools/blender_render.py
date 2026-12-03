@@ -15,17 +15,31 @@ from mathutils import Vector
 SIZE = 320
 
 
+def _import_fbx(path: str) -> None:
+    """Blender 5 moved FBX import to wm.fbx_import (C++/ufbx); older builds use import_scene.fbx."""
+    import os
+    attempts = []
+    if hasattr(bpy.ops.wm, "fbx_import"):
+        attempts.append(lambda: bpy.ops.wm.fbx_import(filepath=path))
+    attempts.append(lambda: bpy.ops.import_scene.fbx(filepath=path))
+    attempts.append(lambda: bpy.ops.import_scene.fbx(directory=os.path.dirname(path) + os.sep,
+                                                     files=[{"name": os.path.basename(path)}]))
+    last = None
+    for attempt in attempts:
+        try:
+            attempt()
+            return
+        except Exception as exc:  # noqa: BLE001 - try the next importer
+            last = exc
+    raise last
+
+
 def _import(path: str) -> None:
     low = path.lower()
     if low.endswith((".glb", ".gltf")):
         bpy.ops.import_scene.gltf(filepath=path)
     elif low.endswith(".fbx"):
-        import os
-        try:
-            bpy.ops.import_scene.fbx(filepath=path)
-        except AttributeError:  # some Blender builds want the multi-file form
-            bpy.ops.import_scene.fbx(directory=os.path.dirname(path) + os.sep,
-                                     files=[{"name": os.path.basename(path)}])
+        _import_fbx(path)
     elif low.endswith(".obj"):
         bpy.ops.wm.obj_import(filepath=path)
     else:
