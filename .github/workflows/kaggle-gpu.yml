@@ -23,6 +23,21 @@ on:
         description: "Give up waiting after this many minutes"
         required: false
         default: "120"
+      mode:
+        description: "run = start a new GPU run and wait. collect = do NOT start anything, just wait for the run already on Kaggle and download it (use this after a wait timed out)."
+        required: false
+        default: "run"
+        type: choice
+        options: [run, collect]
+      run_limit_minutes:
+        description: "Kill the Kaggle run itself if it runs longer than this (only counts once it has started)"
+        required: false
+        default: "60"
+
+# One Kaggle job at a time, so two runs never fight over the same notebook.
+concurrency:
+  group: kaggle-gpu
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -37,6 +52,8 @@ jobs:
       DIR: ${{ inputs.notebook_dir }}
       ACC: ${{ inputs.accelerator }}
       MAX_MIN: ${{ inputs.max_minutes }}
+      MODE: ${{ inputs.mode }}
+      RUN_LIMIT_MIN: ${{ inputs.run_limit_minutes }}
     steps:
       - uses: actions/checkout@v4
 
@@ -51,7 +68,7 @@ jobs:
       - name: Install Kaggle CLI
         run: pip install -q kaggle six
 
-      - name: Push the notebook (starts the GPU run)
+      - name: Find the Kaggle notebook (and start the GPU run unless mode is collect)
         run: |
           set -e
           user="$KAGGLE_USERNAME_SECRET"
@@ -66,7 +83,11 @@ jobs:
           sed -i "s/KAGGLE_USER/${user}/" "$DIR/kernel-metadata.json"
           slug=$(python -c "import json,sys; print(json.load(open('$DIR/kernel-metadata.json'))['id'])")
           echo "SLUG=$slug" >> "$GITHUB_ENV"
-          kaggle kernels push -p "$DIR" --accelerator "$ACC"
+          if [ "$MODE" = "collect" ]; then
+            echo "Collect mode: not starting a new run, waiting for $slug"
+          else
+            kaggle kernels push -p "$DIR" --accelerator "$ACC" -t $(( RUN_LIMIT_MIN * 60 ))
+          fi
 
       - name: Wait for it to finish
         run: |

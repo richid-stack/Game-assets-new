@@ -4,8 +4,11 @@ Survival + story game set in a photoreal universe. Godot 4.7 (Forward+) for the 
 Blender (Cycles) for trailers and baked assets. Windows is the target.
 
 `main.gd` is a test scene (alien dusk, gas giant in the sky) that proves the lighting stack works.
-Ground, rocks and sky are placeholders made in code. The real PBR materials, HDRIs and models are
-in this repo's `assets-*` releases (see `CATALOG.md` in the `assets-index` release).
+Ground, boulders and cliffs use real CC0 Poly Haven PBR textures. `fetch_textures.sh` downloads them
+from the `assets-materials` release into `game/textures/` (run it once before opening the project in
+the Godot editor; the Windows build workflow does it for you). The sky and the rock shapes are still
+made in code. HDRIs and models are in this repo's `assets-*` releases (see `CATALOG.md` in the
+`assets-index` release).
 
 ## New workflows (all manual: Actions tab -> pick one -> Run workflow)
 
@@ -28,7 +31,9 @@ PR first.
 3. Repo -> Settings -> Secrets and variables -> Actions -> add `KAGGLE_API_TOKEN` (that token) and,
    to be safe, `KAGGLE_USERNAME` (your Kaggle username; the job tries to read it from the token first).
 
-The Kaggle job has not been run end to end yet. Expect to fix small things on the first run.
+The Kaggle job has not finished a run end to end yet. Kaggle's free GPU queue can take hours. If the
+workflow's wait runs out while Kaggle still has the notebook queued, run **Kaggle GPU job** again with
+`mode = collect`: it starts nothing new, it just waits for the run already on Kaggle and downloads it.
 
 ## Relay fetch rules
 
