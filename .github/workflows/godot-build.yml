@@ -36,6 +36,9 @@ jobs:
           mv tpl/templates/* "$dir"/
           godot --headless --version
 
+      - name: Fetch textures (CC0, from the assets-materials release)
+        run: bash game/fetch_textures.sh
+
       - name: Import project
         run: godot --headless --path game --import || true
 

@@ -1,3 +1,5 @@
 .godot/
 build/
 *.translation
+# Fetched by fetch_textures.sh (CC0 Poly Haven sets from the assets-materials release)
+textures/
