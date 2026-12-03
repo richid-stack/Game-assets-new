@@ -1,0 +1,90 @@
+name: Kaggle GPU job
+
+# Runs a script on a free Kaggle GPU (T4 by default), waits for it, and stores what it produced
+# in the "kaggle-output" release.
+#
+# One-time setup (needs a Kaggle account that is phone-verified so GPU + internet are allowed):
+#   Kaggle -> Settings -> create an API token, then in this repo:
+#   Settings -> Secrets and variables -> Actions -> New repository secret:
+#     KAGGLE_USERNAME = your Kaggle username
+#     KAGGLE_KEY      = the API key from the token
+on:
+  workflow_dispatch:
+    inputs:
+      notebook_dir:
+        description: "Folder with kernel-metadata.json and the script"
+        required: false
+        default: "kaggle/blender-gpu"
+      accelerator:
+        description: "Kaggle accelerator"
+        required: false
+        default: "NvidiaTeslaT4"
+      max_minutes:
+        description: "Give up waiting after this many minutes"
+        required: false
+        default: "120"
+
+permissions:
+  contents: write
+
+jobs:
+  gpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      DIR: ${{ inputs.notebook_dir }}
+      ACC: ${{ inputs.accelerator }}
+      MAX_MIN: ${{ inputs.max_minutes }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Kaggle secrets
+        run: |
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
+            echo "Add the KAGGLE_USERNAME and KAGGLE_KEY repository secrets first (see the top of this file)."
+            exit 1
+          fi
+
+      - name: Install Kaggle CLI
+        run: pip install -q kaggle
+
+      - name: Push the notebook (starts the GPU run)
+        run: |
+          set -e
+          sed -i "s/KAGGLE_USER/${KAGGLE_USERNAME}/" "$DIR/kernel-metadata.json"
+          slug=$(python -c "import json,sys; print(json.load(open('$DIR/kernel-metadata.json'))['id'])")
+          echo "SLUG=$slug" >> "$GITHUB_ENV"
+          kaggle kernels push -p "$DIR" --accelerator "$ACC"
+
+      - name: Wait for it to finish
+        run: |
+          deadline=$(( $(date +%s) + MAX_MIN * 60 ))
+          while true; do
+            out=$(kaggle kernels status "$SLUG" 2>&1 || true)
+            echo "$(date -u +%T) $out"
+            case "$out" in
+              *COMPLETE*) break;;
+              *ERROR*|*CANCEL*) echo "Kaggle run did not succeed"; break;;
+            esac
+            [ "$(date +%s)" -ge "$deadline" ] && { echo "Timed out waiting"; exit 1; }
+            sleep 30
+          done
+
+      - name: Download output
+        run: |
+          mkdir -p kaggle-out
+          kaggle kernels output "$SLUG" -p kaggle-out
+          ls -la kaggle-out
+
+      - name: Publish to the kaggle-output release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view kaggle-output >/dev/null 2>&1 || gh release create kaggle-output \
+            --title "kaggle-output" --notes "Results from the Kaggle GPU job workflow."
+          cd kaggle-out
+          for f in *; do
+            [ -f "$f" ] && cp "$f" "../run${{ github.run_number }}-$f" && gh release upload kaggle-output "../run${{ github.run_number }}-$f" --clobber
+          done
