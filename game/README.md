@@ -10,6 +10,23 @@ the Godot editor; the Windows build workflow does it for you). The sky and the r
 made in code. HDRIs and models are in this repo's `assets-*` releases (see `CATALOG.md` in the
 `assets-index` release).
 
+## Playing the slice (Tessera-4)
+
+Walk to the supply cache, hold **E** to refill your suit air, then reach the beacon before you run out.
+**WASD** move, **Shift** sprint (costs more air), **Space** jump, **mouse** look, **R** restart after you die or win.
+Every planet is meant to have either aliens or zombies. `planets.gd` holds the per-planet data
+(Tessera-4 is "zombies": the Left). The enemies themselves are the next step.
+
+Test switches, after `--` on the command line:
+- `--bot` : a bot plays the whole slice and prints what happened (run with `--headless`)
+- `--shot=start|cache|lowair|beacon|dead` : puts the player in a spot, for screenshots
+
+## Licences and the public repo
+
+This repo is public. Builds in its releases may only contain CC0 / MIT content (Poly Haven, Quaternius,
+Rocketbox, Kenney). Assets from the private Game-Asset repo (Sketchfab, Freesound) must not be put into
+anything published here. A build that uses them has to be made and released inside the private repo.
+
 ## New workflows (all manual: Actions tab -> pick one -> Run workflow)
 
 | Workflow | What it does | Output |

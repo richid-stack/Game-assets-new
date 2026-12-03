@@ -1,7 +1,16 @@
 extends Node3D
-## Alien dusk on a rust-colored plain, giant gas planet in the sky.
-## Ground, boulders and cliffs use CC0 Poly Haven PBR textures (colour, normal, roughness, AO).
+## Tessera-4: alien dusk on a rust-colored plain, giant gas planet in the sky.
+## Playable slice: walk to the supply cache, refill your suit air, reach the beacon before you run out.
+## Ground, rocks and metal use CC0 Poly Haven PBR textures (colour, normal, roughness, AO, metal).
 ## Run game/fetch_textures.sh first; the textures are not stored in git.
+##
+## Test switches (after "--" on the command line):
+##   --bot            a bot plays the slice and prints what happened (use with --headless)
+##   --shot=NAME      puts the player in a spot for a screenshot: start, cache, lowair, beacon, dead
+
+const Planets := preload("res://planets.gd")
+const PlayerScript := preload("res://player.gd")
+const HudScript := preload("res://hud.gd")
 
 const TEX := "res://textures/"
 
@@ -69,6 +78,40 @@ void sky() {
 
 var noise := FastNoiseLite.new()
 var rock_meshes: Array[ArrayMesh] = []
+var planet := Planets.TESSERA_4
+var pads: Array = []          # flat landing pads: {c: Vector2, r: float, h: float}
+
+var player: PlayerScript
+var hud: HudScript
+var cache_pos := Vector3.ZERO
+var beacon_pos := Vector3.ZERO
+var beacon_light: OmniLight3D
+var beacon_shaft: MeshInstance3D
+var pebble_mm: MultiMesh
+var pebble_offsets: Array[Vector2] = []
+var pebble_scales: Array[Vector3] = []
+var pebble_basis: Array[Basis] = []
+var pebble_center := Vector2(1e9, 1e9)
+var metal_mat: StandardMaterial3D
+var rust_mat: StandardMaterial3D
+
+# survival state
+var o2 := 1.0                 # 0..1
+var cache_used := false
+var cache_in_range := false
+var state := "playing"        # playing | dead | won
+var _log_timer := 0.0
+
+# test helpers
+var bot_on := false
+var shot_name := ""
+var _bot_t := 0.0
+var _bot_last_pos := Vector3.ZERO
+var _bot_stuck_t := 0.0
+var _bot_turn := 0.0
+var _bot_interact := false
+var _bot_refilled := false
+var _elapsed := 0.0
 
 
 func _ready() -> void:
@@ -76,19 +119,55 @@ func _ready() -> void:
 	noise.frequency = 0.012
 	noise.fractal_octaves = 5
 	noise.seed = 7
+	for a in OS.get_cmdline_user_args():
+		if a == "--bot":
+			bot_on = true
+		elif a.begins_with("--shot="):
+			shot_name = a.substr(7)
+	_setup_pads()
 	_build_environment()
 	_build_terrain()
 	_build_rocks()
 	_build_light()
-	_build_camera()
+	_build_pois()
+	_spawn_player()
+	_build_hud()
+	if shot_name != "":
+		_setup_shot(shot_name)
+	elif bot_on:
+		player.bot_active = true
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		hud.show_log(planet["log_start"], 9.0)
 
 
-func _height(x: float, z: float) -> float:
+func _setup_pads() -> void:
+	var cp: Vector2 = planet["cache_pos"]
+	var bp: Vector2 = planet["beacon_pos"]
+	for c in [Vector2.ZERO, cp, bp]:
+		pads.append({"c": c, "r": 15.0, "h": _raw_height(c.x, c.y)})
+	cache_pos = Vector3(cp.x, _height(cp.x, cp.y), cp.y)
+	beacon_pos = Vector3(bp.x, _height(bp.x, bp.y), bp.y)
+
+
+func _raw_height(x: float, z: float) -> float:
 	var dist := Vector2(x, z).length()
 	var amp := lerpf(0.9, 34.0, smoothstep(14.0, 170.0, dist))
+	# the trail between the start, the cache and the beacon is walkable: far gentler than the hills around it
+	amp *= lerpf(0.14, 1.0, smoothstep(10.0, 45.0, _route_dist(x, z)))
 	var h := noise.get_noise_2d(x, z) * amp
 	h += noise.get_noise_2d(x * 4.0, z * 4.0) * 0.30
 	h += noise.get_noise_2d(x * 17.0, z * 17.0) * 0.06
+	return h
+
+
+func _height(x: float, z: float) -> float:
+	var h := _raw_height(x, z)
+	for p in pads:
+		var d := Vector2(x, z).distance_to(p["c"])
+		var w := 1.0 - smoothstep(p["r"] * 0.5, p["r"], d)
+		if w > 0.0:
+			h = lerpf(h, p["h"], w)
 	return h
 
 
@@ -137,11 +216,15 @@ func _build_environment() -> void:
 
 ## Builds a PBR material from a Poly Haven set in res://textures/<set>/.
 ## Triplanar in world space, so the texture keeps the same size on any rock or slope.
-func _pbr(set_name: String, per_metre: float, tint: Color, rough_mul: float = 1.0, normal_strength: float = 1.0) -> StandardMaterial3D:
+func _pbr(set_name: String, per_metre: float, tint: Color, rough_mul: float = 1.0, normal_strength: float = 1.0, metal := false) -> StandardMaterial3D:
 	var base := TEX + set_name + "/" + set_name
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load(base + "_Diffuse_2k.jpg")
 	m.albedo_color = tint
+	if metal and ResourceLoader.exists(base + "_Metal_2k.jpg"):
+		m.metallic = 1.0
+		m.metallic_texture = load(base + "_Metal_2k.jpg")
+		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	m.normal_enabled = true
 	m.normal_texture = load(base + "_nor_gl_2k.jpg")
 	m.normal_scale = normal_strength
@@ -161,16 +244,17 @@ func _pbr(set_name: String, per_metre: float, tint: Color, rough_mul: float = 1.
 
 
 func _build_terrain() -> void:
-	var n := 260
-	var size := 480.0
+	var n := 330
+	var size := 700.0
 	var step := size / n
 	var half := size * 0.5
+	var cz := -110.0   # terrain is centred down the trail, so the beacon is nowhere near an edge
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for zi in range(n + 1):
 		for xi in range(n + 1):
 			var x := -half + xi * step
-			var z := -half + zi * step
+			var z := cz - half + zi * step
 			st.set_uv(Vector2(xi, zi) / n * 40.0)
 			st.add_vertex(Vector3(x, _height(x, z), z))
 	for zi in range(n):
@@ -192,6 +276,7 @@ func _build_terrain() -> void:
 	# rust-tinted so the grey rock reads as alien soil
 	mi.material_override = _pbr("rocky_terrain_02", 0.45, Color(1.0, 0.72, 0.58), 1.0, 1.1)
 	add_child(mi)
+	mi.create_trimesh_collision()
 
 
 ## A lumpy, angular boulder: smooth noise for the shape plus ridged noise for sharp edges.
@@ -244,6 +329,33 @@ func _make_rock(seed_val: int, ridge_amount: float, squash: float) -> ArrayMesh:
 	return st.commit()
 
 
+## Distance in metres from (x, z) to the walking route start -> cache -> beacon.
+func _route_dist(x: float, z: float) -> float:
+	var pts := [Vector2.ZERO, planet["cache_pos"], planet["beacon_pos"]]
+	var p := Vector2(x, z)
+	var best := 1e9
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+		best = minf(best, p.distance_to(a + (b - a) * t))
+	return best
+
+
+## True if (x, z) is within `clear` metres of the walking route.
+func _near_route(x: float, z: float, clear: float) -> bool:
+	return _route_dist(x, z) < clear
+
+
+func _add_static_shape(pos: Vector3, shape: Shape3D) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+
+
 func _build_rocks() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -252,28 +364,42 @@ func _build_rocks() -> void:
 	var boulder_mat := _pbr("rock_boulder_dry", 0.55, Color(0.74, 0.52, 0.42), 1.0, 1.2)
 	var cliff_mat := _pbr("rock_face_03", 0.22, Color(1.0, 0.76, 0.62), 1.0, 1.3)
 
-	# boulders scattered ahead of the camera
-	for i in range(55):
-		var x := rng.randf_range(-45.0, 45.0)
-		var z := rng.randf_range(-110.0, -5.0)
-		if absf(x) < 1.2 and z > -7.0:
+	# boulders across the playable area, kept off the walking route and the landing pads
+	var placed := 0
+	var tries := 0
+	while placed < 230 and tries < 4000:
+		tries += 1
+		var x := rng.randf_range(-190.0, 190.0)
+		var z := rng.randf_range(-225.0, 40.0)
+		if Vector2(x, z).length() < 7.0 or _near_route(x, z, 5.5):
 			continue
 		var s := rng.randf_range(0.4, 2.4)
+		var sx := s * rng.randf_range(0.9, 1.5)
+		var sy := s * rng.randf_range(0.7, 1.1)
+		var sz := s * rng.randf_range(0.9, 1.4)
 		var mi := MeshInstance3D.new()
 		mi.mesh = rock_meshes[rng.randi() % rock_meshes.size()]
 		mi.material_override = boulder_mat
-		mi.scale = Vector3(s * rng.randf_range(0.9, 1.5), s * rng.randf_range(0.7, 1.1), s * rng.randf_range(0.9, 1.4))
+		mi.scale = Vector3(sx, sy, sz)
 		mi.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.0, TAU), rng.randf_range(-0.2, 0.2))
-		mi.position = Vector3(x, _height(x, z) + s * 0.05, z)
+		var gy := _height(x, z)
+		mi.position = Vector3(x, gy + s * 0.05, z)
 		add_child(mi)
+		var sph := SphereShape3D.new()
+		sph.radius = 0.8 * (sx + sz) * 0.5
+		_add_static_shape(Vector3(x, gy + sy * 0.15, z), sph)
+		placed += 1
 
 	# tall cliff formations framing the view
 	var cliffs := [
 		Vector3(-26.0, 0.0, -48.0), Vector3(-44.0, 0.0, -80.0), Vector3(30.0, 0.0, -62.0),
 		Vector3(52.0, 0.0, -100.0), Vector3(-70.0, 0.0, -120.0), Vector3(8.0, 0.0, -140.0),
-		Vector3(-12.0, 0.0, -36.0),
+		Vector3(-12.0, 0.0, -36.0), Vector3(-90.0, 0.0, -170.0), Vector3(80.0, 0.0, -170.0),
+		Vector3(-5.0, 0.0, -200.0), Vector3(95.0, 0.0, -60.0), Vector3(-110.0, 0.0, -40.0),
 	]
 	for c in cliffs:
+		if _near_route(c.x, c.z, 12.0):
+			continue
 		var h := rng.randf_range(9.0, 22.0)
 		var w := rng.randf_range(5.0, 11.0)
 		var mi := MeshInstance3D.new()
@@ -281,26 +407,41 @@ func _build_rocks() -> void:
 		mi.material_override = cliff_mat
 		mi.scale = Vector3(w, h, w * rng.randf_range(0.7, 1.2))
 		mi.rotation = Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)
-		mi.position = Vector3(c.x, _height(c.x, c.z) - h * 0.06, c.z)
+		var gy := _height(c.x, c.z)
+		mi.position = Vector3(c.x, gy - h * 0.06, c.z)
 		add_child(mi)
+		var cyl := CylinderShape3D.new()
+		cyl.radius = w * 0.85
+		cyl.height = h
+		_add_static_shape(Vector3(c.x, gy + h * 0.45, c.z), cyl)
 
-	# pebbles close to the camera so the ground has detail at eye level
-	var pebble_mesh := _make_pebble()
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = pebble_mesh
-	mm.instance_count = 420
-	for i in range(mm.instance_count):
-		var px := rng.randf_range(-22.0, 22.0)
-		var pz := rng.randf_range(-40.0, 4.0)
+	# pebbles around the player so the ground has detail at eye level (re-centred as you walk)
+	pebble_mm = MultiMesh.new()
+	pebble_mm.transform_format = MultiMesh.TRANSFORM_3D
+	pebble_mm.mesh = _make_pebble()
+	pebble_mm.instance_count = 460
+	for i in range(pebble_mm.instance_count):
+		pebble_offsets.append(Vector2(rng.randf_range(-24.0, 24.0), rng.randf_range(-24.0, 24.0)))
 		var ps := rng.randf_range(0.04, 0.22)
-		var basis := Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.0, TAU), rng.randf_range(-0.4, 0.4)))
-		basis = basis.scaled(Vector3(ps * rng.randf_range(0.9, 1.5), ps * rng.randf_range(0.6, 1.0), ps * rng.randf_range(0.9, 1.4)))
-		mm.set_instance_transform(i, Transform3D(basis, Vector3(px, _height(px, pz) + ps * 0.1, pz)))
+		pebble_scales.append(Vector3(ps * rng.randf_range(0.9, 1.5), ps * rng.randf_range(0.6, 1.0), ps * rng.randf_range(0.9, 1.4)))
+		pebble_basis.append(Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.0, TAU), rng.randf_range(-0.4, 0.4))))
 	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
+	mmi.multimesh = pebble_mm
 	mmi.material_override = boulder_mat
+	mmi.extra_cull_margin = 60.0
 	add_child(mmi)
+	_update_pebbles(Vector2.ZERO)
+
+
+## Each pebble keeps a fixed offset and hops by a whole 48 m tile when it falls out of the 24 m radius,
+## so the ring of pebbles follows the player without any visible popping nearby.
+func _update_pebbles(center: Vector2) -> void:
+	pebble_center = center
+	for i in range(pebble_mm.instance_count):
+		var o := pebble_offsets[i]
+		var wp := o + ((center - o) / 48.0).round() * 48.0
+		var basis := pebble_basis[i].scaled(pebble_scales[i])
+		pebble_mm.set_instance_transform(i, Transform3D(basis, Vector3(wp.x, _height(wp.x, wp.y) + pebble_scales[i].y * 0.1, wp.y)))
 
 
 func _make_pebble() -> ArrayMesh:
@@ -321,12 +462,340 @@ func _build_light() -> void:
 	add_child(sun)
 
 
-func _build_camera() -> void:
-	var cam := Camera3D.new()
-	cam.fov = 60.0
-	cam.near = 0.05
-	cam.far = 3000.0
-	cam.position = Vector3(0.0, _height(0.0, 0.0) + 1.8, 0.0)
-	cam.rotation_degrees = Vector3(4.0, 0.0, 0.0)
-	add_child(cam)
-	cam.make_current()
+
+
+# --- points of interest -------------------------------------------------------------------------
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+func _emissive(col: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = energy
+	return m
+
+
+func _build_pois() -> void:
+	metal_mat = _pbr("metal_plate", 0.6, Color(0.66, 0.68, 0.70), 1.0, 1.0, true)
+	rust_mat = _pbr("rusty_metal_02", 0.8, Color(0.88, 0.74, 0.64), 1.0, 1.0, true)
+	_build_cache()
+	_build_beacon()
+
+
+## Supply cache: a tank rack on a slab with an amber console. Stand next to it and hold E.
+func _build_cache() -> void:
+	var root := Node3D.new()
+	root.position = cache_pos
+	add_child(root)
+	_box(root, Vector3(4.4, 0.1, 4.4), Vector3(0, 0.05, 0), metal_mat)   # thin plate: walk straight over it
+	# main tank
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.8
+	cm.bottom_radius = 0.8
+	cm.height = 2.5
+	cm.radial_segments = 40
+	var tank := MeshInstance3D.new()
+	tank.mesh = cm
+	tank.material_override = rust_mat
+	tank.position = Vector3(-0.6, 1.55, -0.4)
+	root.add_child(tank)
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.85
+	cyl.height = 2.5
+	_add_static_shape(cache_pos + tank.position, cyl)
+	# two smaller canisters
+	for i in range(2):
+		var sm := CylinderMesh.new()
+		sm.top_radius = 0.38
+		sm.bottom_radius = 0.38
+		sm.height = 1.5
+		var c := MeshInstance3D.new()
+		c.mesh = sm
+		c.material_override = metal_mat
+		c.position = Vector3(1.1 + i * 0.85, 1.05, -0.5)
+		root.add_child(c)
+	# frame, console and indicator
+	_box(root, Vector3(0.12, 2.9, 0.12), Vector3(-1.7, 1.75, 0.5), metal_mat)
+	_box(root, Vector3(0.12, 2.9, 0.12), Vector3(1.9, 1.75, 0.5), metal_mat)
+	_box(root, Vector3(3.8, 0.12, 0.12), Vector3(0.1, 3.15, 0.5), metal_mat)
+	_box(root, Vector3(1.0, 1.0, 0.5), Vector3(0.2, 0.8, 1.4), metal_mat)
+	_add_static_shape(cache_pos + Vector3(0.2, 0.8, 1.4), _box_shape(Vector3(1.0, 1.0, 0.5)))
+	_add_static_shape(cache_pos + Vector3(1.5, 1.05, -0.5), _box_shape(Vector3(1.6, 1.5, 0.8)))
+	_box(root, Vector3(0.7, 0.4, 0.04), Vector3(0.2, 1.05, 1.66), _emissive(Color(1.0, 0.66, 0.22), 3.0))
+	_box(root, Vector3(0.1, 1.7, 0.05), Vector3(-0.6, 1.6, 0.42), _emissive(Color(1.0, 0.66, 0.22), 2.5))
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.66, 0.30)
+	lamp.light_energy = 2.2
+	lamp.omni_range = 11.0
+	lamp.light_volumetric_fog_energy = 1.6
+	lamp.position = Vector3(0.2, 2.4, 1.2)
+	root.add_child(lamp)
+
+
+func _box_shape(size: Vector3) -> BoxShape3D:
+	var b := BoxShape3D.new()
+	b.size = size
+	return b
+
+
+## Beacon: a tall mast with a cold light and a thin shaft of light you can see from far away.
+func _build_beacon() -> void:
+	var root := Node3D.new()
+	root.position = beacon_pos
+	add_child(root)
+	_box(root, Vector3(8.0, 0.1, 8.0), Vector3(0, 0.05, 0), metal_mat)
+	var mast := CylinderMesh.new()
+	mast.top_radius = 0.14
+	mast.bottom_radius = 0.38
+	mast.height = 30.0
+	var mi := MeshInstance3D.new()
+	mi.mesh = mast
+	mi.material_override = metal_mat
+	mi.position = Vector3(0, 15.4, 0)
+	root.add_child(mi)
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.45
+	cyl.height = 30.0
+	_add_static_shape(beacon_pos + Vector3(0, 15.4, 0), cyl)
+	for y in [6.0, 12.0, 18.0, 24.0]:
+		_box(root, Vector3(3.2 - y * 0.08, 0.1, 0.1), Vector3(0, y, 0), metal_mat)
+		_box(root, Vector3(0.1, 0.1, 3.2 - y * 0.08), Vector3(0, y + 0.4, 0), metal_mat)
+	var lamp_mesh := SphereMesh.new()
+	lamp_mesh.radius = 0.65
+	lamp_mesh.height = 1.3
+	var lamp := MeshInstance3D.new()
+	lamp.mesh = lamp_mesh
+	lamp.material_override = _emissive(Color(0.62, 0.86, 1.0), 9.0)
+	lamp.position = Vector3(0, 30.9, 0)
+	root.add_child(lamp)
+	beacon_light = OmniLight3D.new()
+	beacon_light.light_color = Color(0.62, 0.86, 1.0)
+	beacon_light.light_energy = 5.0
+	beacon_light.omni_range = 90.0
+	beacon_light.light_volumetric_fog_energy = 4.0
+	beacon_light.position = Vector3(0, 30.0, 0)
+	root.add_child(beacon_light)
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 0.3
+	shaft.bottom_radius = 0.3
+	shaft.height = 600.0
+	shaft.radial_segments = 12
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.albedo_color = Color(0.55, 0.82, 1.0, 0.10)
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beacon_shaft = MeshInstance3D.new()
+	beacon_shaft.mesh = shaft
+	beacon_shaft.material_override = sm
+	beacon_shaft.position = Vector3(0, 300.0, 0)
+	beacon_shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(beacon_shaft)
+
+
+# --- player, HUD and the survival loop --------------------------------------------------------------
+
+func _spawn_player() -> void:
+	player = PlayerScript.new()
+	player.name = "Player"
+	player.gravity = planet["gravity"]
+	player.position = Vector3(0.0, _height(0.0, 0.0) + 0.4, 0.0)
+	add_child(player)
+
+
+func _build_hud() -> void:
+	hud = HudScript.new()
+	hud.name = "Hud"
+	add_child(hud)
+
+
+func _air_seconds() -> float:
+	return planet["air_seconds"]
+
+
+func _physics_process(delta: float) -> void:
+	_elapsed += delta
+	if bot_on and shot_name == "":
+		_bot_step(delta)
+	if state != "playing" or shot_name != "":
+		return
+
+	var drain := 1.0
+	if player.sprinting:
+		drain = 2.5
+	elif not player.moving:
+		drain = 0.7
+	o2 = maxf(0.0, o2 - drain * delta / _air_seconds())
+	player.can_sprint = o2 > 0.0
+	if o2 <= 0.0:
+		_die()
+		return
+
+	var held := Input.is_action_pressed("interact") or _bot_interact
+	cache_in_range = player.global_position.distance_to(cache_pos) < 3.8
+	if cache_in_range and held and o2 < 1.0:
+		o2 = minf(1.0, o2 + delta * 0.5)
+		if not cache_used:
+			cache_used = true
+			hud.show_log(planet["log_cache"], 10.0)
+			if bot_on:
+				print("[bot] t=%.1fs reached the cache, refilling (air %.0f%%)" % [_elapsed, o2 * 100.0])
+
+	if player.global_position.distance_to(beacon_pos) < 6.5:
+		_win()
+
+
+func _process(delta: float) -> void:
+	if player == null:
+		return
+	if state != "playing" and not bot_on and Input.is_action_just_pressed("restart"):
+		get_tree().reload_current_scene()
+		return
+	hud.set_oxygen(o2, o2 * _air_seconds())
+	hud.set_heading(player.rotation.y)
+	if state == "playing":
+		hud.set_markers(_marker_list())
+	var prompt := ""
+	if state == "playing" and cache_in_range and o2 < 0.99:
+		prompt = "HOLD  E    REFILL SUIT AIR"
+	hud.set_prompt(prompt)
+	if beacon_light:
+		var pulse := 0.5 + 0.5 * sin(_elapsed * 2.2)
+		beacon_light.light_energy = 4.0 + 2.5 * pulse
+	var pp := Vector2(player.global_position.x, player.global_position.z)
+	if pp.distance_to(pebble_center) > 7.0:
+		_update_pebbles(pp)
+
+
+func _marker_list() -> Array:
+	var list := []
+	var cam := player.cam
+	var vp := get_viewport().get_visible_rect().size
+	var targets := []
+	if not cache_used:
+		targets.append([cache_pos + Vector3(0, 3.6, 0), "CACHE", HudScript.AMBER, cache_pos])
+	targets.append([beacon_pos + Vector3(0, 33.0, 0), "BEACON", HudScript.COLD, beacon_pos])
+	for t in targets:
+		var wp: Vector3 = t[0]
+		var p := cam.unproject_position(wp)
+		if cam.is_position_behind(wp):
+			p = Vector2(70.0 if p.x > vp.x * 0.5 else vp.x - 70.0, vp.y * 0.55)
+		p = Vector2(clampf(p.x, 70.0, vp.x - 70.0), clampf(p.y, 70.0, vp.y - 130.0))
+		var d := int(player.global_position.distance_to(t[3]))
+		list.append({"pos": p, "label": "%s  %d m" % [t[1], d], "color": t[2]})
+	return list
+
+
+func _die() -> void:
+	state = "dead"
+	player.frozen = true
+	hud.set_prompt("")
+	hud.show_end("SUIT AIR DEPLETED", "Press R to try again", HudScript.RED)
+	if bot_on:
+		print("[bot] t=%.1fs DIED at %s" % [_elapsed, str(player.global_position)])
+		get_tree().quit(1)
+
+
+func _win() -> void:
+	state = "won"
+	player.frozen = true
+	hud.set_prompt("")
+	hud.show_log(planet["log_beacon"], 7.0)
+	get_tree().create_timer(5.5).timeout.connect(func() -> void:
+		hud.show_end(planet["end_title"], planet["end_body"] + "\n\nPress R to walk it again", HudScript.COLD))
+	if bot_on:
+		print("[bot] t=%.1fs REACHED THE BEACON (air %.0f%%, cache used: %s)" % [_elapsed, o2 * 100.0, str(cache_used)])
+		get_tree().quit(0)
+
+
+# --- test bot and screenshot spots ----------------------------------------------------------------------
+
+func _bot_step(delta: float) -> void:
+	if state != "playing":
+		player.bot_move = Vector2.ZERO
+		return
+	_bot_t += delta
+	if cache_used and o2 > 0.99:
+		_bot_refilled = true   # latch: once topped up, head for the beacon
+	var refilled := _bot_refilled
+	var tgt := beacon_pos if refilled else cache_pos
+	var to := tgt - player.global_position
+	to.y = 0.0
+	var near_cache := (not refilled) and to.length() < 2.6
+	_bot_interact = near_cache
+	player.bot_move = Vector2.ZERO if near_cache else Vector2(0.0, 1.0)
+	player.bot_jump = false
+	var want_yaw := atan2(-to.x, -to.z) + _bot_turn
+	player.rotation.y = lerp_angle(player.rotation.y, want_yaw, minf(1.0, 5.0 * delta))
+	# if the bot stops making progress, jump and steer around for a moment
+	_bot_stuck_t += delta
+	if _bot_stuck_t >= 1.0:
+		if not near_cache and player.global_position.distance_to(_bot_last_pos) < 1.2:
+			_bot_turn = 1.0 if _bot_turn <= 0.0 else -1.0
+			player.bot_jump = true
+			print("[bot] t=%.1fs stuck near %s, steering around" % [_elapsed, str(player.global_position.snapped(Vector3.ONE))])
+		else:
+			_bot_turn = 0.0
+		_bot_last_pos = player.global_position
+		_bot_stuck_t = 0.0
+	if int(_elapsed) % 10 == 0 and absf(_elapsed - roundf(_elapsed)) < delta:
+		print("[bot] t=%.0fs at %s air %.0f%%" % [_elapsed, str(player.global_position.snapped(Vector3.ONE)), o2 * 100.0])
+	if _elapsed > 400.0:
+		print("[bot] gave up after 400 s")
+		get_tree().quit(2)
+
+
+func _face(from: Vector3, to: Vector3) -> float:
+	var d := to - from
+	return atan2(-d.x, -d.z)
+
+
+func _setup_shot(shot: String) -> void:
+	var pos := Vector3.ZERO
+	var yaw := 0.0
+	var pitch := 0.0
+	var text := ""
+	match shot:
+		"cache", "lowair":
+			pos = cache_pos + Vector3(7.0, 0.0, 10.0)
+			yaw = _face(pos, cache_pos + Vector3(0, 1.5, 0))
+			text = planet["log_start"]
+			if shot == "lowair":
+				o2 = 0.17
+		"beacon":
+			pos = beacon_pos + Vector3(-22.0, 0.0, 30.0)
+			yaw = _face(pos, beacon_pos + Vector3(0, 9.0, 0))
+			pitch = 0.18
+			o2 = 0.52
+			text = planet["log_beacon"]
+		"dead":
+			pos = Vector3(0, 0, 0)
+			o2 = 0.0
+		_:
+			text = planet["log_start"]
+	player.global_position = Vector3(pos.x, _height(pos.x, pos.z) + 0.4, pos.z)
+	player.rotation.y = yaw
+	player.look_pitch(pitch)
+	if text != "":
+		hud.show_log(text, 60.0)
+		hud.log_label.modulate.a = 1.0
+	if shot == "dead":
+		state = "dead"
+		player.frozen = true
+		hud.show_end("SUIT AIR DEPLETED", "Press R to try again", HudScript.RED)
+		hud.end_dim.color.a = 0.62
+		hud.end_title.modulate.a = 1.0
+		hud.end_body.modulate.a = 1.0
+	hud.set_oxygen(o2, o2 * _air_seconds())
