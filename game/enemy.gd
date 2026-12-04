@@ -266,7 +266,13 @@ func _enter(s: String) -> void:
 			collision_layer = 0
 			collision_mask = 1
 			if audio:
-				audio.play_at("zombie_groan", global_position + Vector3(0, 1.4, 0), 0.0, 0.7, 0.05)
+				if audio.has_slot("zombie_death"):
+					audio.play_at("zombie_death", global_position + Vector3(0, 1.2, 0), 2.0, 1.0, 0.05)
+				else:
+					if audio.has_slot("zombie_death"):
+					audio.play_at("zombie_death", global_position + Vector3(0, 1.2, 0), 2.0, 1.0, 0.05)
+				else:
+					audio.play_at("zombie_groan", global_position + Vector3(0, 1.4, 0), 0.0, 0.7, 0.05)
 				get_tree().create_timer(1.1).timeout.connect(func() -> void:
 					if is_inside_tree():
 						audio.play_at("drop_thud", global_position, -3.0, 0.9, 0.1, 5.0, 70.0))
