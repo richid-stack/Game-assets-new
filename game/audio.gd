@@ -173,10 +173,13 @@ func tick(delta: float, info: Dictionary) -> void:
 	if _breath_t <= 0.0:
 		var period := lerpf(4.6, 1.15, stress)
 		_breath_t = period
-		var p := play("breath_in", lerpf(-14.0, -3.0, stress), lerpf(0.97, 1.22, stress), 0.04)
-		_breath_out_at = _t + (0.85 / lerpf(0.97, 1.22, stress))
+		var pitch := lerpf(0.97, 1.22, stress)
+		var p := play("breath_in", lerpf(-14.0, -3.0, stress), pitch, 0.04)
 		if p == null:
 			_breath_out_at = -1.0
+		else:
+			# the out-breath starts when the in-breath ends (real recordings are longer than the synthesised ones)
+			_breath_out_at = _t + p.stream.get_length() / p.pitch_scale * 0.92
 	if _breath_out_at > 0.0 and _t >= _breath_out_at:
 		_breath_out_at = -1.0
 		play("breath_out", lerpf(-15.0, -4.0, stress), lerpf(0.97, 1.2, stress), 0.04)
@@ -188,8 +191,14 @@ func tick(delta: float, info: Dictionary) -> void:
 	if heart > 0.12:
 		_heart_t -= delta
 		if _heart_t <= 0.0:
-			_heart_t = lerpf(0.95, 0.45, heart)
-			play("heartbeat", lerpf(-22.0, -5.0, heart), lerpf(0.95, 1.1, heart))
+			# one recorded beat is a lub-dub; speed it up as the pulse rises so beats never pile up
+			var clip := 0.95
+			var v := _variants("heartbeat")
+			if not v.is_empty():
+				clip = (v[0] as AudioStream).get_length()
+			var gap := lerpf(1.0, 0.55, heart)
+			_heart_t = gap
+			play("heartbeat", lerpf(-22.0, -5.0, heart), clampf(clip / gap, 0.9, 1.7))
 	else:
 		_heart_t = 0.3
 
