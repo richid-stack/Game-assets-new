@@ -51,6 +51,30 @@ jobs:
       - name: Import project
         run: godot --headless --path game --import || true
 
+      - name: Check every script parses
+        run: |
+          cd game
+          bad=0
+          for f in *.gd; do
+            out=$(godot --headless --check-only --script "res://$f" 2>&1 || true)
+            if echo "$out" | grep -q -E "Parse Error|SCRIPT ERROR"; then
+              echo "::error::$f does not parse"; echo "$out" | head -12; bad=1
+            fi
+          done
+          exit $bad
+
+      - name: Smoke test, a bot plays the whole slice and must reach the beacon
+        run: |
+          cd game
+          out=$(timeout 900 godot --headless --fixed-fps 60 -- --bot 2>&1 || true)
+          echo "$out" | grep -E "^\[bot\]" | tail -8
+          if echo "$out" | grep -q -E "SCRIPT ERROR|Parse Error"; then
+            echo "::error::script errors while playing"; echo "$out" | grep -E "SCRIPT ERROR|Parse Error" | head -10; exit 1
+          fi
+          if ! echo "$out" | grep -q "REACHED THE BEACON"; then
+            echo "::error::the bot did not reach the beacon"; echo "$out" | tail -30; exit 1
+          fi
+
       - name: Export Windows build
         run: |
           mkdir -p game/build
