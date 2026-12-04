@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-REPO="${GITHUB_REPOSITORY:-richid-stack/Game-assets-new}"
+REPO="${ASSETS_REPO:-${GITHUB_REPOSITORY:-richid-stack/Game-assets-new}}"
 URL="https://github.com/${REPO}/releases/download/game-models/game-models.zip"
 
 if [ -f models/pilot_m/Export/Pilot_Male_01.fbx ] && [ -f models/ual/UAL1.glb ] && [ -f models/ual/UAL2.glb ]; then
