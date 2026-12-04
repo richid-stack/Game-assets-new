@@ -11,6 +11,9 @@ extends Node3D
 const Planets := preload("res://planets.gd")
 const PlayerScript := preload("res://player.gd")
 const HudScript := preload("res://hud.gd")
+const EnemyScript := preload("res://enemy.gd")
+const AudioScript := preload("res://audio.gd")
+const WeaponScript := preload("res://weapon.gd")
 
 const TEX := "res://textures/"
 
@@ -83,11 +86,14 @@ var pads: Array = []          # flat landing pads: {c: Vector2, r: float, h: flo
 
 var player: PlayerScript
 var hud: HudScript
+var audio: Node
+var weapon: Node3D
 var cache_pos := Vector3.ZERO
 var beacon_pos := Vector3.ZERO
 var beacon_light: OmniLight3D
 var beacon_shaft: MeshInstance3D
 var pebble_mm: MultiMesh
+var enemies: Array = []
 var pebble_offsets: Array[Vector2] = []
 var pebble_scales: Array[Vector3] = []
 var pebble_basis: Array[Basis] = []
@@ -99,6 +105,13 @@ var rust_mat: StandardMaterial3D
 var o2 := 1.0                 # 0..1
 var cache_used := false
 var cache_in_range := false
+var suit := 1.0               # suit integrity 0..1; the Left tear it, and every tear leaks air
+var kills := 0
+var shots := 0
+var hits := 0
+var head_hits := 0
+var _wake_cache_at := -1.0
+var _suit_log_shown := false
 var state := "playing"        # playing | dead | won
 var _log_timer := 0.0
 
@@ -112,6 +125,7 @@ var _bot_turn := 0.0
 var _bot_interact := false
 var _bot_refilled := false
 var _elapsed := 0.0
+var enemies_on := true
 
 
 func _ready() -> void:
@@ -122,6 +136,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--bot":
 			bot_on = true
+		elif a == "--no-enemies":
+			enemies_on = false
 		elif a.begins_with("--shot="):
 			shot_name = a.substr(7)
 	_setup_pads()
@@ -132,6 +148,10 @@ func _ready() -> void:
 	_build_pois()
 	_spawn_player()
 	_build_hud()
+	_build_audio()
+	_spawn_weapon()
+	if enemies_on and not shot_name.begins_with("zombie") and shot_name != "pistol":
+		_spawn_enemies()
 	if shot_name != "":
 		_setup_shot(shot_name)
 	elif bot_on:
@@ -139,6 +159,8 @@ func _ready() -> void:
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		hud.show_log(planet["log_start"], 9.0)
+	if shot_name == "":
+		audio.begin_ambience()
 
 
 func _setup_pads() -> void:
@@ -637,6 +659,7 @@ func _physics_process(delta: float) -> void:
 		drain = 2.5
 	elif not player.moving:
 		drain = 0.7
+	drain *= 1.0 + (1.0 - suit) * 2.5     # a torn suit leaks
 	o2 = maxf(0.0, o2 - drain * delta / _air_seconds())
 	player.can_sprint = o2 > 0.0
 	if o2 <= 0.0:
@@ -649,9 +672,19 @@ func _physics_process(delta: float) -> void:
 		o2 = minf(1.0, o2 + delta * 0.5)
 		if not cache_used:
 			cache_used = true
+			weapon.add_ammo(12)
+			_wake_cache_at = _elapsed + 2.5
 			hud.show_log(planet["log_cache"], 10.0)
 			if bot_on:
 				print("[bot] t=%.1fs reached the cache, refilling (air %.0f%%)" % [_elapsed, o2 * 100.0])
+
+	if cache_in_range and held:
+		suit = minf(1.0, suit + delta * 0.06)     # the cache has patches: slow, but it helps
+	if _wake_cache_at > 0.0 and _elapsed >= _wake_cache_at:
+		_wake_cache_at = -1.0
+		for e in enemies:
+			if is_instance_valid(e) and e.trigger == "cache":
+				e.wake(true)
 
 	if player.global_position.distance_to(beacon_pos) < 6.5:
 		_win()
@@ -664,7 +697,14 @@ func _process(delta: float) -> void:
 		get_tree().reload_current_scene()
 		return
 	hud.set_oxygen(o2, o2 * _air_seconds())
+	hud.set_suit(suit)
 	hud.set_heading(player.rotation.y)
+	if shot_name == "":
+		audio.tick(delta, {
+			"alive": state == "playing", "moving": player.moving, "sprinting": player.sprinting,
+			"o2": o2, "suit": suit, "fear": _fear(),
+			"refilling": state == "playing" and cache_in_range and (Input.is_action_pressed("interact") or _bot_interact) and o2 < 0.999,
+		})
 	if state == "playing":
 		hud.set_markers(_marker_list())
 	var prompt := ""
@@ -698,25 +738,30 @@ func _marker_list() -> Array:
 	return list
 
 
-func _die() -> void:
+func _die(torn := false) -> void:
 	state = "dead"
 	player.frozen = true
+	weapon.enabled = false
 	hud.set_prompt("")
-	hud.show_end("SUIT AIR DEPLETED", "Press R to try again", HudScript.RED)
+	if torn:
+		hud.show_end(planet["death_suit_title"], planet["death_suit_body"], HudScript.RED)
+	else:
+		hud.show_end("SUIT AIR DEPLETED", "Press R to try again", HudScript.RED)
 	if bot_on:
-		print("[bot] t=%.1fs DIED at %s" % [_elapsed, str(player.global_position)])
+		print("[bot] t=%.1fs DIED (%s) at %s, kills %d, shots %d, hits %d" % [_elapsed, "suit torn" if torn else "no air", str(player.global_position), kills, shots, hits])
 		get_tree().quit(1)
 
 
 func _win() -> void:
 	state = "won"
 	player.frozen = true
+	weapon.enabled = false
 	hud.set_prompt("")
 	hud.show_log(planet["log_beacon"], 7.0)
 	get_tree().create_timer(5.5).timeout.connect(func() -> void:
 		hud.show_end(planet["end_title"], planet["end_body"] + "\n\nPress R to walk it again", HudScript.COLD))
 	if bot_on:
-		print("[bot] t=%.1fs REACHED THE BEACON (air %.0f%%, cache used: %s)" % [_elapsed, o2 * 100.0, str(cache_used)])
+		print("[bot] t=%.1fs REACHED THE BEACON (air %.0f%%, suit %.0f%%, cache used: %s, kills %d, shots %d, hits %d (%d to the head), ammo %d+%d)" % [_elapsed, o2 * 100.0, suit * 100.0, str(cache_used), kills, shots, hits, head_hits, weapon.mag, weapon.reserve])
 		get_tree().quit(0)
 
 
@@ -727,6 +772,10 @@ func _bot_step(delta: float) -> void:
 		player.bot_move = Vector2.ZERO
 		return
 	_bot_t += delta
+	if enemies_on and _bot_fight(delta):
+		_bot_interact = false
+		player.bot_move = Vector2.ZERO
+		return
 	if cache_used and o2 > 0.99:
 		_bot_refilled = true   # latch: once topped up, head for the beacon
 	var refilled := _bot_refilled
@@ -757,6 +806,135 @@ func _bot_step(delta: float) -> void:
 		get_tree().quit(2)
 
 
+func _build_audio() -> void:
+	audio = AudioScript.new()
+	audio.name = "Audio"
+	add_child(audio)
+	audio.player = player
+	player.stepped.connect(audio.footstep)
+	player.landed.connect(audio.landing)
+
+
+func _spawn_weapon() -> void:
+	weapon = WeaponScript.new()
+	weapon.name = "Weapon"
+	weapon.player = player
+	weapon.audio = audio
+	weapon.hud = hud
+	weapon.gravity = planet["gravity"]
+	player.cam.add_child(weapon)
+	weapon.fired.connect(_on_shot)
+	weapon.hit_enemy.connect(func(_e, head, killed) -> void:
+		hits += 1
+		if head:
+			head_hits += 1
+		if killed:
+			kills += 1)
+	hud.set_ammo(weapon.mag, weapon.reserve, false)
+
+
+func _spawn_enemies() -> void:
+	if not ResourceLoader.exists(EnemyScript.MODEL):
+		push_warning("No enemy model found (run game/fetch_models.sh): playing without the Left.")
+		return
+	for d in planet["enemies"]:
+		var p: Vector2 = d["pos"]
+		var e := _spawn_enemy(p.x, p.y, d["state"])
+		e.trigger = d.get("trigger", "")
+
+
+func _on_shot(origin: Vector3) -> void:
+	shots += 1
+	for e in enemies:
+		if is_instance_valid(e):
+			e.hear_shot_at(origin)
+
+
+func _on_bitten(dmg: float) -> void:
+	if state != "playing":
+		return
+	suit = maxf(0.0, suit - dmg / 100.0)
+	hud.flash_damage(clampf(dmg / 25.0, 0.2, 1.0))
+	player.kick(0.05, randf_range(-0.05, 0.05))
+	audio.hurt(1.0 - suit)
+	if not _suit_log_shown:
+		_suit_log_shown = true
+		hud.show_log("Suit breach. Air is leaking. The cache has patches, if you can reach it.", 6.0)
+	if bot_on:
+		print("[bot] t=%.1fs bitten, suit %.0f%%" % [_elapsed, suit * 100.0])
+	if suit <= 0.0:
+		_die(true)
+
+
+## 0..1: how close the Left are and how awake they are. Drives the heartbeat and the drone.
+func _fear() -> float:
+	var f := 0.0
+	for e in enemies:
+		if not is_instance_valid(e):
+			continue
+		var st: String = e.state
+		if st == "dead" or st == "lying":
+			continue
+		var d: float = player.global_position.distance_to(e.global_position)
+		if st == "chase" or st == "attack":
+			f = maxf(f, clampf(1.0 - d / 32.0, 0.0, 1.0))
+		else:
+			f = maxf(f, clampf(1.0 - d / 16.0, 0.0, 1.0) * 0.4)
+	return f
+
+
+## The test bot shoots the nearest awake Left within 22 m, aiming at the head. Returns true while it is busy.
+func _bot_fight(delta: float) -> bool:
+	var best: Node3D = null
+	var bd := 22.0
+	for e in enemies:
+		if not is_instance_valid(e):
+			continue
+		var st: String = e.state
+		if st == "dead" or st == "lying" or st == "rising":
+			continue
+		var d: float = player.global_position.distance_to(e.global_position)
+		# only fight what is coming for it (or close), and only what it can actually see
+		if st == "idle" and d > 10.0:
+			continue
+		if d < bd and _bot_can_see(e):
+			bd = d
+			best = e
+	if best == null or (weapon.mag == 0 and weapon.reserve == 0 and not weapon.reloading):
+		return false
+	var aim := best.global_position + Vector3(0, 1.62, 0)
+	var to: Vector3 = aim - player.cam.global_position
+	var want_yaw := atan2(-to.x, -to.z)
+	var want_pitch := atan2(to.y, Vector2(to.x, to.z).length())
+	player.rotation.y = lerp_angle(player.rotation.y, want_yaw, minf(1.0, 14.0 * delta))
+	player.look_pitch(lerpf(player.aim_pitch(), want_pitch, minf(1.0, 14.0 * delta)))
+	var yaw_err := absf(angle_difference(player.rotation.y, want_yaw))
+	if weapon.mag == 0:
+		weapon.try_reload()
+	elif yaw_err < 0.03 and absf(player.aim_pitch() - want_pitch) < 0.04:
+		weapon.bot_fire = true
+	return true
+
+
+func _bot_can_see(e: Node3D) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(player.cam.global_position, e.global_position + Vector3(0, 1.2, 0), 1, [player.get_rid()])
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r.is_empty() or r["collider"] == e
+
+
+func _spawn_enemy(x: float, z: float, start_state := "idle") -> Node3D:
+	var e: CharacterBody3D = EnemyScript.new()
+	e.set_meta("start_state", start_state)
+	e.position = Vector3(x, _height(x, z) + 0.15, z)
+	e.rotation.y = randf() * TAU
+	e.player = player
+	e.audio = audio
+	e.bit_player.connect(_on_bitten)
+	add_child(e)
+	enemies.append(e)
+	return e
+
+
 func _face(from: Vector3, to: Vector3) -> float:
 	var d := to - from
 	return atan2(-d.x, -d.z)
@@ -783,6 +961,50 @@ func _setup_shot(shot: String) -> void:
 		"dead":
 			pos = Vector3(0, 0, 0)
 			o2 = 0.0
+		"pistol", "pistol_close", "fire", "hurt":
+			pos = Vector3(0.6, 0, -10.6)
+			yaw = PI
+			pitch = 0.02
+			if shot == "pistol_close":
+				player.cam.fov = 34.0
+			if shot != "pistol" and shot != "pistol_close":
+				var z := _spawn_enemy(0.6, -1.4, "idle")
+				z.set_physics_process(false)
+				z.rotation.y = 0.2
+				z.anim.play("run")
+				z.anim.seek(0.3, true)
+				z.anim.pause()
+			if shot == "fire":
+				weapon.flash.visible = true
+				weapon.flash.rotation.z = 0.7
+				weapon._recoil = 1.6
+				weapon.mag = 7
+				hud.set_ammo(7, 12, false)
+			if shot == "hurt":
+				suit = 0.42
+				o2 = 0.31
+				hud.flash_damage(1.0)
+				hud.damage_flash.color.a = 0.45
+				hud.set_ammo(0, 12, false)
+		"lying":
+			pos = Vector3(0.6, 0, -10.6)
+			yaw = PI
+			pitch = -0.25
+			var l := _spawn_enemy(0.6, -6.0, "lying")
+			l.set_physics_process(false)
+			l.rotation.y = 0.2
+		"zombie", "zombie_run", "zombie_bite", "zombie_die", "zombie_rise":
+			pos = Vector3(0.6, 0, -10.6)
+			yaw = PI                                    # look back toward +z so the sun lights his front
+			pitch = 0.04
+			var clip := {"zombie": "walk", "zombie_run": "run", "zombie_bite": "bite", "zombie_die": "die_a", "zombie_rise": "rise"}[shot] as String
+			var e := _spawn_enemy(0.6, -7.6, "idle")
+			e.set_physics_process(false)
+			e.rotation.y = 0.2           # facing the player
+			e.anim.play(clip)
+			e.anim.seek({"walk": 0.5, "run": 0.3, "bite": 0.5, "die_a": 1.2, "rise": 1.0}[clip], true)
+			e.anim.pause()
+			text = ""
 		_:
 			text = planet["log_start"]
 	player.global_position = Vector3(pos.x, _height(pos.x, pos.z) + 0.4, pos.z)
