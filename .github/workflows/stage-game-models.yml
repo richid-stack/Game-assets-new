@@ -1,0 +1,53 @@
+name: Stage game models
+
+# Cuts the few files the game needs out of the big asset releases and publishes them as one small
+# release ("game-models"), so building the game does not have to download gigabytes.
+# Only openly licensed files go in: Rocketbox Pilot_Male_01 (MIT) and Quaternius UAL 1 and 2 (CC0).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the two source parts
+        run: |
+          set -e
+          mkdir -p src
+          gh release download assets-characters --repo "$GITHUB_REPOSITORY" -p 'rocketbox-avatars.part-006.zip' -D src
+          gh release download assets-animation --repo "$GITHUB_REPOSITORY" -p 'quaternius-ual.part-001.zip' -D src
+          ls -la src
+
+      - name: Pick out the files
+        run: |
+          set -e
+          mkdir -p stage/models/pilot_m/Export stage/models/pilot_m/Textures stage/models/ual
+          rb='characters/rocketbox-avatars/Microsoft-Rocketbox/Assets/Avatars/Professions/Pilot_Male_01'
+          unzip -q -j src/rocketbox-avatars.part-006.zip "$rb/Export/Pilot_Male_01.fbx" -d stage/models/pilot_m/Export
+          unzip -q -j src/rocketbox-avatars.part-006.zip "$rb/Textures/*" -d stage/models/pilot_m/Textures
+          unzip -q -j src/rocketbox-avatars.part-006.zip "$rb/_upstream/LICENSE.md" -d stage/models/pilot_m
+          q='animation/quaternius-ual/tilakverse-assets/quaternius'
+          unzip -q -j src/quaternius-ual.part-001.zip "$q/universal-animation-library/Unreal-Godot/UAL1.glb" -d stage/models/ual
+          unzip -q -j src/quaternius-ual.part-001.zip "$q/universal-animation-library-2/Unreal-Godot/UAL2.glb" -d stage/models/ual
+          cat > stage/models/LICENSES.txt <<'TXT'
+          Models used by the game (fetched by game/fetch_models.sh, not stored in git).
+
+          pilot_m/  Microsoft Rocketbox Avatar Library, Pilot_Male_01 (https://github.com/microsoft/Microsoft-Rocketbox)
+                    MIT License, Copyright (c) 2020 Microsoft. Full text in pilot_m/LICENSE.md.
+          ual/      Universal Animation Library 1 and 2 by Quaternius (https://quaternius.com). CC0 1.0 (public domain).
+          TXT
+          find stage -type f | sort
+          (cd stage && zip -q -r -9 ../game-models.zip models)
+          ls -la game-models.zip
+
+      - name: Publish the game-models release
+        run: |
+          gh release view game-models --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create game-models --repo "$GITHUB_REPOSITORY" \
+            --title "game-models" --notes "The few model files the Godot game needs (Rocketbox Pilot_Male_01, MIT; Quaternius UAL 1 and 2, CC0). Made by the Stage game models workflow; fetched by game/fetch_models.sh."
+          gh release upload game-models game-models.zip --repo "$GITHUB_REPOSITORY" --clobber

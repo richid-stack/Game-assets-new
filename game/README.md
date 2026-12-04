@@ -13,13 +13,34 @@ made in code. HDRIs and models are in this repo's `assets-*` releases (see `CATA
 ## Playing the slice (Tessera-4)
 
 Walk to the supply cache, hold **E** to refill your suit air, then reach the beacon before you run out.
-**WASD** move, **Shift** sprint (costs more air), **Space** jump, **mouse** look, **R** restart after you die or win.
-Every planet is meant to have either aliens or zombies. `planets.gd` holds the per-planet data
-(Tessera-4 is "zombies": the Left). The enemies themselves are the next step.
+The Left (lost crew from earlier expeditions) walk this planet. They hear you before they see you.
+
+**WASD** move, **Shift** sprint (costs more air and is loud), **Space** jump, **mouse** look,
+**left click** fire, **R** reload (and restart after you die or win).
+
+- You have a pistol: 12 in the magazine, 12 spare, and 12 more at the cache. Ammunition is scarce on purpose.
+- A shot carries a long way. A walking player is heard from about 9 m, a sprinting one from about 26 m.
+- A headshot kills in one shot, a body shot takes about four. You cannot fire while sprinting.
+- A bite tears your suit. The suit leaks air faster the worse it is torn, and you die when it is gone. The cache patches it slowly.
+- Some of the Left lie on the ground until you get close, shoot near them, or start refilling at the cache.
+
+`planets.gd` holds the per-planet data (Tessera-4 is "zombies": the Left), including where they stand.
 
 Test switches, after `--` on the command line:
-- `--bot` : a bot plays the whole slice and prints what happened (run with `--headless`)
-- `--shot=start|cache|lowair|beacon|dead` : puts the player in a spot, for screenshots
+- `--bot` : a bot plays the whole slice, shoots what attacks it, and prints what happened (run with `--headless --fixed-fps 60`)
+- `--no-enemies` : the same without the Left (to test the route alone)
+- `--shot=start|cache|lowair|beacon|dead|pistol|fire|hurt|lying|zombie|zombie_run|zombie_bite|zombie_die|zombie_rise` : puts the player in a spot, for screenshots
+
+## Models, sound, and the private build
+
+- `fetch_models.sh` downloads the Rocketbox pilot (MIT) and the Quaternius animations (CC0) from the `game-models` release into
+  `game/models/`. The **Stage game models** workflow makes that release. The animations are moved onto the pilot's skeleton at
+  load time by `retarget.gd`.
+- All sound in this repo is synthesised by `tools/make_sounds.py` (numpy, scipy, ffmpeg) into `game/audio/`, so it can be shared.
+  `audio.gd` plays a sound "slot" from `res://private/audio/` first and from `res://audio/` otherwise.
+- `game/private/` is ignored by git and the public build refuses to run if anything in it is tracked. The private repo
+  (Game-Asset) builds the game with real recordings and a detailed pistol model dropped in there, and keeps that build in its own
+  private release. Never publish such a build from this repo.
 
 ## Licences and the public repo
 
@@ -31,6 +52,7 @@ anything published here. A build that uses them has to be made and released insi
 
 | Workflow | What it does | Output |
 |---|---|---|
+| **Stage game models** | Cuts the pilot model and the animations out of the big asset releases into one small release | release `game-models` |
 | **Build game (Windows)** | Exports `game/` to a Windows `.exe` | release `game-builds` |
 | **Blender render** | Renders `blender/planet.py` on the runner CPU (official Blender, with denoiser) | release `renders` |
 | **Kaggle GPU job** | Runs `kaggle/blender-gpu` on a free Kaggle GPU and brings the result back | release `kaggle-output` |

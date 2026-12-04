@@ -36,8 +36,17 @@ jobs:
           mv tpl/templates/* "$dir"/
           godot --headless --version
 
+      - name: Never ship private assets from this public repo
+        run: |
+          if git ls-files game/private | grep -q .; then
+            echo "game/private must not be committed to the public repo"; exit 1
+          fi
+
       - name: Fetch textures (CC0, from the assets-materials release)
         run: bash game/fetch_textures.sh
+
+      - name: Fetch models (Rocketbox pilot MIT, Quaternius animations CC0, from the game-models release)
+        run: bash game/fetch_models.sh
 
       - name: Import project
         run: godot --headless --path game --import || true

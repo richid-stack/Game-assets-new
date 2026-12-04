@@ -34,6 +34,25 @@ class Markers extends Control:
 			draw_string(font, p + Vector2(-60, 24), it["label"], HORIZONTAL_ALIGNMENT_CENTER, 120, 14, col)
 
 
+## A small centre dot with a hit marker that flashes when a shot lands.
+class Crosshair extends Control:
+	var hit := 0.0
+	var head := false
+	var gap := 0.0          # opens up while moving or after a shot
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var col := Color(0.92, 0.96, 1.0, 0.75)
+		draw_circle(c, 1.6, col)
+		var g := 7.0 + gap
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			draw_line(c + d * g, c + d * (g + 5.0), Color(col, 0.5), 1.4, true)
+		if hit > 0.0:
+			var hc := Color(1.0, 0.35, 0.25, hit) if head else Color(1.0, 1.0, 1.0, hit)
+			for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				draw_line(c + d * 8.0, c + d * 15.0, hc, 2.0, true)
+
+
 var font: Font
 var root: Control
 var markers: Markers
@@ -46,6 +65,15 @@ var heading_label: Label
 var log_label: Label
 var prompt_label: Label
 var warn_label: Label
+var suit_bar: ProgressBar
+var suit_fill: StyleBoxFlat
+var suit_label: Label
+var ammo_label: Label
+var reload_label: Label
+var crosshair: Crosshair
+var damage_flash: ColorRect
+var _hit_tween: Tween
+var _shot_gap := 0.0
 var end_dim: ColorRect
 var end_title: Label
 var end_body: Label
@@ -86,7 +114,7 @@ func _ready() -> void:
 	box.anchor_top = 1.0
 	box.anchor_bottom = 1.0
 	box.offset_left = 36.0
-	box.offset_top = -92.0
+	box.offset_top = -126.0
 	box.offset_bottom = -34.0
 	box.add_theme_constant_override("separation", 6)
 	root.add_child(box)
@@ -109,6 +137,24 @@ func _ready() -> void:
 	o2_bar.add_theme_stylebox_override("background", bg)
 	o2_bar.add_theme_stylebox_override("fill", o2_fill)
 	box.add_child(o2_bar)
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 14)
+	box.add_child(srow)
+	srow.add_child(_label("SUIT", 13, COLD))
+	suit_label = _label("100", 13, COLD)
+	srow.add_child(suit_label)
+	suit_bar = ProgressBar.new()
+	suit_bar.custom_minimum_size = Vector2(280, 4)
+	suit_bar.show_percentage = false
+	suit_bar.max_value = 1.0
+	suit_bar.value = 1.0
+	var sbg := StyleBoxFlat.new()
+	sbg.bg_color = Color(1, 1, 1, 0.08)
+	suit_fill = StyleBoxFlat.new()
+	suit_fill.bg_color = COLD
+	suit_bar.add_theme_stylebox_override("background", sbg)
+	suit_bar.add_theme_stylebox_override("fill", suit_fill)
+	box.add_child(suit_bar)
 
 	# heading, top centre
 	heading_label = _label("N 000", 15, COLD)
@@ -159,6 +205,41 @@ func _ready() -> void:
 	log_label.modulate.a = 0.0
 	root.add_child(log_label)
 
+	crosshair = Crosshair.new()
+	crosshair.set_anchors_preset(Control.PRESET_FULL_RECT)
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(crosshair)
+
+	# ammunition, bottom right
+	ammo_label = _label("12 / 12", 26, AMBER)
+	ammo_label.anchor_left = 1.0
+	ammo_label.anchor_right = 1.0
+	ammo_label.anchor_top = 1.0
+	ammo_label.anchor_bottom = 1.0
+	ammo_label.offset_left = -260.0
+	ammo_label.offset_right = -40.0
+	ammo_label.offset_top = -78.0
+	ammo_label.offset_bottom = -34.0
+	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(ammo_label)
+	reload_label = _label("", 14, AMBER)
+	reload_label.anchor_left = 1.0
+	reload_label.anchor_right = 1.0
+	reload_label.anchor_top = 1.0
+	reload_label.anchor_bottom = 1.0
+	reload_label.offset_left = -260.0
+	reload_label.offset_right = -40.0
+	reload_label.offset_top = -104.0
+	reload_label.offset_bottom = -80.0
+	reload_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(reload_label)
+
+	damage_flash = ColorRect.new()
+	damage_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	damage_flash.color = Color(0.7, 0.02, 0.02, 0.0)
+	damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(damage_flash)
+
 	# end / death screen
 	end_dim = ColorRect.new()
 	end_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -202,6 +283,48 @@ func _process(delta: float) -> void:
 		warn_label.modulate.a = 0.35 + 0.65 * pulse
 		vignette_mat.set_shader_parameter("strength", 0.55 + 0.25 * pulse)
 	markers.queue_redraw()
+	if crosshair:
+		crosshair.hit = maxf(0.0, crosshair.hit - delta * 5.0)
+		_shot_gap = maxf(0.0, _shot_gap - delta * 30.0)
+		crosshair.gap = _shot_gap
+		crosshair.queue_redraw()
+
+
+func set_suit(frac: float) -> void:
+	suit_bar.value = frac
+	suit_label.text = "%d" % int(round(frac * 100.0))
+	var col := COLD if frac > 0.5 else (AMBER if frac > 0.25 else RED)
+	suit_fill.bg_color = col
+	suit_label.add_theme_color_override("font_color", col)
+
+
+func set_ammo(mag: int, reserve: int, reloading: bool) -> void:
+	ammo_label.text = "%d / %d" % [mag, reserve]
+	var col := AMBER if mag > 3 else RED
+	ammo_label.add_theme_color_override("font_color", col)
+	if reloading:
+		reload_label.text = "RELOADING"
+	elif mag == 0 and reserve > 0:
+		reload_label.text = "PRESS R"
+	elif mag == 0:
+		reload_label.text = "NO AMMUNITION"
+	else:
+		reload_label.text = ""
+	_shot_gap = 12.0
+
+
+func hit_marker(headshot: bool, killed: bool) -> void:
+	crosshair.hit = 1.0
+	crosshair.head = headshot or killed
+
+
+## A red wash when something hurts you. `strength` 0..1.
+func flash_damage(strength: float = 0.5) -> void:
+	if _hit_tween:
+		_hit_tween.kill()
+	damage_flash.color.a = 0.25 + 0.4 * strength
+	_hit_tween = create_tween()
+	_hit_tween.tween_property(damage_flash, "color:a", 0.0, 0.9)
 
 
 func set_oxygen(frac: float, seconds_left: float) -> void:
@@ -249,6 +372,7 @@ func show_end(title: String, body: String, col: Color) -> void:
 	warn_label.visible = false
 	markers.items = []
 	markers.queue_redraw()
+	crosshair.visible = false
 	set_process(false)
 	end_title.text = title
 	end_title.add_theme_color_override("font_color", col)

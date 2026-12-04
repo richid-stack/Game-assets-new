@@ -8,6 +8,9 @@ const JUMP_SPEED := 4.0
 const ACCEL := 14.0
 const EYE_HEIGHT := 1.65
 
+signal stepped(sprint: bool)
+signal landed(speed: float)
+
 var gravity := 8.0
 var sensitivity := 0.0022
 var frozen := false          # true when dead or finished
@@ -21,8 +24,13 @@ var bot_move := Vector2.ZERO # x = strafe, y = forward (+1)
 var bot_sprint := false
 var bot_jump := false
 
+var look_delta := Vector2.ZERO   # mouse movement since the weapon last read it (used for sway)
 var _pitch := 0.0
 var _bob := 0.0
+var _kick := 0.0                 # camera recoil that eases back
+var _step_phase := 0
+var _was_on_floor := true
+var _prev_vy := 0.0
 
 
 func _ready() -> void:
@@ -48,7 +56,7 @@ func _ready() -> void:
 func _ensure_actions() -> void:
 	var keys := {
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
-		"sprint": KEY_SHIFT, "jump": KEY_SPACE, "interact": KEY_E, "restart": KEY_R,
+		"sprint": KEY_SHIFT, "jump": KEY_SPACE, "interact": KEY_E, "restart": KEY_R, "reload": KEY_R,
 	}
 	for a in keys:
 		if not InputMap.has_action(a):
@@ -56,22 +64,45 @@ func _ensure_actions() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = keys[a]
 			InputMap.action_add_event(a, ev)
+	if not InputMap.has_action("fire"):
+		InputMap.add_action("fire")
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		InputMap.action_add_event("fire", mb)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not frozen:
 		rotation.y -= event.relative.x * sensitivity
 		_pitch = clampf(_pitch - event.relative.y * sensitivity, -1.45, 1.45)
-		cam.rotation.x = _pitch
+		cam.rotation.x = _pitch + _kick
+		look_delta += event.relative
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
+func aim_pitch() -> float:
+	return _pitch
+
+
 func look_pitch(p: float) -> void:
 	_pitch = p
-	cam.rotation.x = p
+	cam.rotation.x = p + _kick
+
+
+## A jolt to the view: weapon recoil, or a bite. Part of the pitch stays, so you have to bring the muzzle back down.
+func kick(pitch: float, yaw: float = 0.0) -> void:
+	_kick += pitch * 0.55
+	_pitch = clampf(_pitch + pitch * 0.45, -1.45, 1.45)
+	rotation.y += yaw
+	cam.rotation.x = _pitch + _kick
+
+
+func _process(delta: float) -> void:
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-delta * 9.0))
+	cam.rotation.x = _pitch + _kick
 
 
 func _physics_process(delta: float) -> void:
@@ -103,11 +134,21 @@ func _physics_process(delta: float) -> void:
 			velocity.y = JUMP_SPEED
 	else:
 		velocity.y -= gravity * delta
+	_prev_vy = velocity.y
 	move_and_slide()
+
+	if is_on_floor() and not _was_on_floor and _prev_vy < -2.5:
+		landed.emit(-_prev_vy)
+	_was_on_floor = is_on_floor()
 
 	moving = input.length() > 0.1 and is_on_floor()
 	var flat := Vector2(velocity.x, velocity.z).length()
 	if is_on_floor():
 		_bob += flat * delta
+		var phase := int(floor(_bob * 2.3 / PI))
+		if phase != _step_phase:
+			_step_phase = phase
+			if flat > 0.8:
+				stepped.emit(sprinting)
 	var amp := clampf(flat / WALK_SPEED, 0.0, 1.4) * 0.03
 	cam.position.y = lerpf(cam.position.y, EYE_HEIGHT + sin(_bob * 2.3) * amp, 0.4)
