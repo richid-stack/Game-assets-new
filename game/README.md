@@ -41,6 +41,11 @@ Test switches, after `--` on the command line:
 - `game/private/` is ignored by git and the public build refuses to run if anything in it is tracked. The private repo
   (Game-Asset) builds the game with real recordings and a detailed pistol model dropped in there, and keeps that build in its own
   private release. Never publish such a build from this repo.
+- First-person arms: `humanview.gd` puts a real human (a Mixamo character playing a Mixamo "aiming" clip, so the hand shape,
+  breathing and shoulders are a person's) at the camera's eyes with the head hidden, and `arm_ik.gd` reaches both arms onto the
+  pistol with a two-bone solve after the animation runs. The right hand's grip offset on the pistol is `grip_pos` in
+  `humanview.gd`. The character and clip are Mixamo files, so they exist only in the private build (`game/private/humans`,
+  `game/private/anims`); the public build keeps the plain stand-in hand, chosen in `weapon.gd`.
 
 ## Licences and the public repo
 

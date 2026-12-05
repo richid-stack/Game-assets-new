@@ -4,6 +4,8 @@ extends Node3D
 ## The public build draws a plain pistol made of boxes. The private build adds a real, detailed model at
 ## res://private/weapons/pistol.glb, which is used instead when it exists.
 
+const HumanView := preload("res://humanview.gd")
+
 const PISTOL_SCENE := "res://private/weapons/pistol.glb"
 const MODEL_SCALE := 1.0           # the model file already carries its own 0.01 scale: it is in metres once loaded
 const MODEL_YAW := 90.0            # degrees: turns the model's length axis onto -Z
@@ -30,6 +32,7 @@ var bot_fire := false          # the test bot pulls the trigger through this
 
 var view: Node3D               # everything you see of the pistol and arm
 var model: Node3D
+var human: Node3D              # a real human's arms on the pistol (private build); null in the public build
 var muzzle: Marker3D
 var flash: Node3D
 var flash_light: OmniLight3D
@@ -51,7 +54,7 @@ func _ready() -> void:
 	view.name = "View"
 	add_child(view)
 	_build_model()
-	_build_arm()
+	_build_hands()
 	_build_flash()
 	_push_hud()
 
@@ -103,6 +106,18 @@ func _part(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshIn
 	m.position = pos
 	parent.add_child(m)
 	return m
+
+
+## The private build has a real human model and animation: use them. Otherwise draw the stand-in hand.
+func _build_hands() -> void:
+	if ResourceLoader.exists(PISTOL_SCENE) and HumanView.available():
+		var h := HumanView.new()
+		add_child(h)          # not under the view node: the body stays with the eyes while the pistol moves
+		if h.build():
+			human = h
+			return
+		h.queue_free()
+	_build_arm()
 
 
 ## A gloved hand wrapped round the grip and a suit sleeve, so the pistol is not floating.
@@ -417,3 +432,5 @@ func _process(delta: float) -> void:
 		pos.y -= knock
 	view.position = pos
 	view.rotation = rot
+	if human:
+		human.sync(model)
