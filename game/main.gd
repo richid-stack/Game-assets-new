@@ -126,6 +126,13 @@ var _bot_interact := false
 var _bot_refilled := false
 var _elapsed := 0.0
 var enemies_on := true
+# story
+const INTRO_SECONDS := 12.0
+var named_left: Node3D                # the Left with the name tape (VOSS E.)
+var _intro_t := -1.0                  # >= 0 while the opening card is up
+var _mission_t := 0.0                 # recorder clock: seconds since you could first move
+var _beats := {}                      # story beats already shown
+var _story_t := 0.0
 
 
 func _ready() -> void:
@@ -158,7 +165,7 @@ func _ready() -> void:
 		player.bot_active = true
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		hud.show_log(planet["log_start"], 9.0)
+		_begin_intro()
 	if shot_name == "":
 		audio.begin_ambience()
 
@@ -653,6 +660,13 @@ func _physics_process(delta: float) -> void:
 		_bot_step(delta)
 	if state != "playing" or shot_name != "":
 		return
+	if _intro_t >= 0.0:
+		_intro_t += delta
+		if _intro_t >= INTRO_SECONDS:
+			_end_intro()
+		return           # no air is used while the opening card is up
+	_mission_t += delta
+	_story_tick(delta)
 
 	var drain := 1.0
 	if player.sprinting:
@@ -674,7 +688,7 @@ func _physics_process(delta: float) -> void:
 			cache_used = true
 			weapon.add_ammo(12)
 			_wake_cache_at = _elapsed + 2.5
-			hud.show_log(planet["log_cache"], 10.0)
+			_say(planet["log_cache"], 12.0)
 			if bot_on:
 				print("[bot] t=%.1fs reached the cache, refilling (air %.0f%%)" % [_elapsed, o2 * 100.0])
 
@@ -738,6 +752,92 @@ func _marker_list() -> Array:
 	return list
 
 
+# --- story ------------------------------------------------------------------------------------------------
+
+## "VOSS  T+01:12" : every log is spoken into the suit recorder and stamped with the mission clock.
+func _stamp() -> String:
+	var t := int(_mission_t)
+	return "%s   T+%02d:%02d" % [planet["player_tag"], t / 60, t % 60]
+
+
+func _say(text: String, secs: float) -> void:
+	hud.show_log("%s\n%s" % [_stamp(), text], secs)
+	if bot_on:
+		print("[bot] log %s: %s" % [_stamp().replace("   ", " "), text.substr(0, 48)])
+
+
+func _begin_intro() -> void:
+	_intro_t = 0.0
+	player.frozen = true
+	weapon.enabled = false
+	hud.show_intro(planet["intro"])
+
+
+func _end_intro() -> void:
+	_intro_t = -1.0
+	player.frozen = false
+	weapon.enabled = true
+	hud.hide_intro()
+	_say(planet["log_start"], 9.0)
+
+
+func _input(event: InputEvent) -> void:
+	if _intro_t > 1.5 and state == "playing":
+		if (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed):
+			_end_intro()
+
+
+func _can_see(e: Node3D, up := 1.2) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(player.cam.global_position, e.global_position + Vector3(0, up, 0), 1, [player.get_rid()])
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r.is_empty() or r["collider"] == e
+
+
+## Story beats that depend on where you are and what you can see. Checked a few times a second.
+func _story_tick(delta: float) -> void:
+	_story_t += delta
+	if _story_t < 0.25:
+		return
+	_story_t = 0.0
+	var pp := player.global_position
+	# the first of the Left you can see and that is up and walking
+	if not _beats.has("contact"):
+		for e in enemies:
+			if not is_instance_valid(e) or e == named_left:
+				continue
+			var st: String = e.state
+			if st == "dead" or st == "lying":
+				continue
+			if e.global_position.distance_to(pp) < 30.0 and _can_see(e):
+				_beats["contact"] = true
+				_say(planet["log_contact"], 8.0)
+				break
+	# the name tape: you have to be looking at its front, near enough for the visor zoom
+	if not _beats.has("patch") and is_instance_valid(named_left) and named_left.state != "dead":
+		var chest: Vector3 = named_left.global_position + Vector3(0, 1.35, 0)
+		var to := chest - player.cam.global_position
+		var d := to.length()
+		if d < 16.0:
+			var looking := (-player.cam.global_transform.basis.z).dot(to / d) > 0.9
+			var fwd: Vector3 = -named_left.global_transform.basis.z
+			var facing := fwd.dot(-to / d) > 0.2          # it is turned toward you, so the tape is on the side you see
+			if looking and facing and _can_see(named_left, 1.35):
+				_beats["patch"] = true
+				_say(planet["log_patch"], 9.0)
+	if not _beats.has("approach") and pp.distance_to(beacon_pos) < 70.0:
+		_beats["approach"] = true
+		_say(planet["log_approach"], 7.0)
+
+
+func _on_named_died() -> void:
+	if _beats.has("named_dead"):
+		return
+	_beats["named_dead"] = true
+	get_tree().create_timer(2.2).timeout.connect(func() -> void:
+		if state == "playing":
+			_say(planet["log_named_dead"], 8.0))
+
+
 func _die(torn := false) -> void:
 	state = "dead"
 	player.frozen = true
@@ -757,8 +857,8 @@ func _win() -> void:
 	player.frozen = true
 	weapon.enabled = false
 	hud.set_prompt("")
-	hud.show_log(planet["log_beacon"], 7.0)
-	get_tree().create_timer(5.5).timeout.connect(func() -> void:
+	_say(planet["log_beacon"], 8.0)
+	get_tree().create_timer(6.5).timeout.connect(func() -> void:
 		hud.show_end(planet["end_title"], planet["end_body"] + "\n\nPress R to walk it again", HudScript.COLD))
 	if bot_on:
 		print("[bot] t=%.1fs REACHED THE BEACON (air %.0f%%, suit %.0f%%, cache used: %s, kills %d, shots %d, hits %d (%d to the head), ammo %d+%d)" % [_elapsed, o2 * 100.0, suit * 100.0, str(cache_used), kills, shots, hits, head_hits, weapon.mag, weapon.reserve])
@@ -839,8 +939,11 @@ func _spawn_enemies() -> void:
 		return
 	for d in planet["enemies"]:
 		var p: Vector2 = d["pos"]
-		var e := _spawn_enemy(p.x, p.y, d["state"])
+		var e := _spawn_enemy(p.x, p.y, d["state"], d.get("patch", ""))
 		e.trigger = d.get("trigger", "")
+		if d.get("named", false):
+			named_left = e
+			e.died.connect(_on_named_died)
 
 
 func _on_shot(origin: Vector3) -> void:
@@ -859,7 +962,7 @@ func _on_bitten(dmg: float) -> void:
 	audio.hurt(1.0 - suit)
 	if not _suit_log_shown:
 		_suit_log_shown = true
-		hud.show_log("Suit breach. Air is leaking. The cache has patches, if you can reach it.", 6.0)
+		_say("Suit breach. Air is leaking. Halcyon's cache has patches, if I can reach it.", 6.0)
 	if bot_on:
 		print("[bot] t=%.1fs bitten, suit %.0f%%" % [_elapsed, suit * 100.0])
 	if suit <= 0.0:
@@ -922,9 +1025,10 @@ func _bot_can_see(e: Node3D) -> bool:
 	return r.is_empty() or r["collider"] == e
 
 
-func _spawn_enemy(x: float, z: float, start_state := "idle") -> Node3D:
+func _spawn_enemy(x: float, z: float, start_state := "idle", patch := "") -> Node3D:
 	var e: CharacterBody3D = EnemyScript.new()
 	e.set_meta("start_state", start_state)
+	e.patch = patch
 	e.position = Vector3(x, _height(x, z) + 0.15, z)
 	e.rotation.y = randf() * TAU
 	e.player = player
@@ -949,7 +1053,8 @@ func _setup_shot(shot: String) -> void:
 		"cache", "lowair":
 			pos = cache_pos + Vector3(7.0, 0.0, 10.0)
 			yaw = _face(pos, cache_pos + Vector3(0, 1.5, 0))
-			text = planet["log_start"]
+			text = planet["log_start"] if shot == "lowair" else planet["log_cache"]
+			_mission_t = 63.0
 			if shot == "lowair":
 				o2 = 0.17
 		"beacon":
@@ -958,6 +1063,27 @@ func _setup_shot(shot: String) -> void:
 			pitch = 0.18
 			o2 = 0.52
 			text = planet["log_beacon"]
+			_mission_t = 171.0
+		"intro":
+			pos = Vector3(0, 0, 0)
+			hud.show_intro_instant(planet["intro"])
+		"patch", "patch_close":
+			# the named Left, turned to face you, seen from the distance the visor zoom reads its tape
+			if named_left:
+				named_left.set_physics_process(false)
+				named_left.rotation.y = PI
+				var np := named_left.global_position
+				pos = Vector3(np.x + 0.1, 0, np.z + (2.0 if shot == "patch_close" else 7.0))
+				yaw = _face(pos, np + Vector3(0, 1.35, 0))
+				pitch = -0.02
+			text = planet["log_patch"]
+			_mission_t = 151.0
+		"end":
+			pos = beacon_pos + Vector3(-22.0, 0.0, 30.0)
+			yaw = _face(pos, beacon_pos + Vector3(0, 9.0, 0))
+			pitch = 0.18
+			state = "won"
+			player.frozen = true
 		"dead":
 			pos = Vector3(0, 0, 0)
 			o2 = 0.0
@@ -1011,8 +1137,13 @@ func _setup_shot(shot: String) -> void:
 	player.rotation.y = yaw
 	player.look_pitch(pitch)
 	if text != "":
-		hud.show_log(text, 60.0)
+		_say(text, 60.0)
 		hud.log_label.modulate.a = 1.0
+	if shot == "end":
+		hud.show_end(planet["end_title"], planet["end_body"] + "\n\nPress R to walk it again", HudScript.COLD)
+		hud.end_dim.color.a = 0.62
+		hud.end_title.modulate.a = 1.0
+		hud.end_body.modulate.a = 1.0
 	if shot == "dead":
 		state = "dead"
 		player.frozen = true

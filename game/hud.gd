@@ -77,6 +77,10 @@ var _shot_gap := 0.0
 var end_dim: ColorRect
 var end_title: Label
 var end_body: Label
+var intro_dim: ColorRect
+var intro_label: Label
+var intro_hint: Label
+var _intro_tween: Tween
 var _log_tween: Tween
 var _t := 0.0
 var _low := false
@@ -195,9 +199,9 @@ func _ready() -> void:
 	log_label.anchor_right = 0.5
 	log_label.anchor_top = 1.0
 	log_label.anchor_bottom = 1.0
-	log_label.offset_left = -380.0
-	log_label.offset_right = 380.0
-	log_label.offset_top = -138.0
+	log_label.offset_left = -300.0
+	log_label.offset_right = 300.0
+	log_label.offset_top = -170.0
 	log_label.offset_bottom = -58.0
 	log_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	log_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -261,6 +265,37 @@ func _ready() -> void:
 	end_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	end_body.modulate.a = 0.0
 	root.add_child(end_body)
+
+	# opening card: black, with the mission lines typed out
+	intro_dim = ColorRect.new()
+	intro_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	intro_dim.color = Color(0, 0, 0, 0.0)
+	intro_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(intro_dim)
+	intro_label = _label("", 20, Color(0.86, 0.88, 0.9))
+	intro_label.set_anchors_preset(Control.PRESET_CENTER)
+	intro_label.anchor_left = 0.5
+	intro_label.anchor_right = 0.5
+	intro_label.anchor_top = 0.5
+	intro_label.anchor_bottom = 0.5
+	intro_label.offset_left = -340.0
+	intro_label.offset_right = 340.0
+	intro_label.offset_top = -170.0
+	intro_label.offset_bottom = 170.0
+	intro_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	intro_label.add_theme_constant_override("line_spacing", 6)
+	intro_label.modulate.a = 0.0
+	root.add_child(intro_label)
+	intro_hint = _label("any key to begin", 13, Color(0.7, 0.72, 0.75))
+	intro_hint.anchor_left = 0.0
+	intro_hint.anchor_right = 1.0
+	intro_hint.anchor_top = 1.0
+	intro_hint.anchor_bottom = 1.0
+	intro_hint.offset_top = -56.0
+	intro_hint.offset_bottom = -30.0
+	intro_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intro_hint.modulate.a = 0.0
+	root.add_child(intro_hint)
 
 
 func _label(text: String, size: int, col: Color) -> Label:
@@ -365,6 +400,38 @@ func show_log(text: String, seconds: float = 8.0) -> void:
 	_log_tween.tween_property(log_label, "modulate:a", 1.0, 0.8)
 	_log_tween.tween_interval(seconds)
 	_log_tween.tween_property(log_label, "modulate:a", 0.0, 1.5)
+
+
+## The opening card: the screen is black and the lines are typed out. hide_intro() fades the world in.
+func show_intro(lines: Array) -> void:
+	crosshair.visible = false
+	intro_dim.color.a = 1.0
+	intro_label.text = "\n".join(lines)
+	intro_label.visible_ratio = 0.0
+	intro_label.modulate.a = 1.0
+	if _intro_tween:
+		_intro_tween.kill()
+	_intro_tween = create_tween().set_parallel(true)
+	_intro_tween.tween_property(intro_label, "visible_ratio", 1.0, 7.5)
+	_intro_tween.tween_property(intro_hint, "modulate:a", 0.6, 1.0).set_delay(3.0)
+
+
+func show_intro_instant(lines: Array) -> void:
+	show_intro(lines)
+	if _intro_tween:
+		_intro_tween.kill()
+	intro_label.visible_ratio = 1.0
+	intro_hint.modulate.a = 0.6
+
+
+func hide_intro() -> void:
+	if _intro_tween:
+		_intro_tween.kill()
+	_intro_tween = create_tween().set_parallel(true)
+	_intro_tween.tween_property(intro_label, "modulate:a", 0.0, 0.7)
+	_intro_tween.tween_property(intro_hint, "modulate:a", 0.0, 0.4)
+	_intro_tween.tween_property(intro_dim, "color:a", 0.0, 2.0)
+	crosshair.visible = true
 
 
 func show_end(title: String, body: String, col: Color) -> void:

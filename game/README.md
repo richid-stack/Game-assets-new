@@ -12,8 +12,14 @@ made in code. HDRIs and models are in this repo's `assets-*` releases (see `CATA
 
 ## Playing the slice (Tessera-4)
 
-Walk to the supply cache, hold **E** to refill your suit air, then reach the beacon before you run out.
-The Left (lost crew from earlier expeditions) walk this planet. They hear you before they see you.
+You are J. Voss, engineer on the relief ship MERIDIAN, sent after the first expedition (HALCYON) went silent.
+The Left are that crew. Walk to the supply cache, hold **E** to refill your suit air, then reach the beacon before you run out.
+The Left walk this planet. They hear you before they see you.
+
+The story is told by a title card, the suit recorder (each log is stamped with the mission clock) and what you find: the
+cache tally, a name tape on one of the Left, a beacon that calls MERIDIAN by a name chosen after it was sent.
+The time cost is the transit: the ship clock and the home clock differ by years (they are shown on the title card and the end card only).
+The names (J. Voss, E. Voss, Meridian, Halcyon) are provisional and live in `planets.gd`, with all the log text.
 
 **WASD** move, **Shift** sprint (costs more air and is loud), **Space** jump, **mouse** look,
 **left click** fire, **R** reload (and restart after you die or win).
@@ -27,9 +33,9 @@ The Left (lost crew from earlier expeditions) walk this planet. They hear you be
 `planets.gd` holds the per-planet data (Tessera-4 is "zombies": the Left), including where they stand.
 
 Test switches, after `--` on the command line:
-- `--bot` : a bot plays the whole slice, shoots what attacks it, and prints what happened (run with `--headless --fixed-fps 60`)
+- `--bot` : a bot plays the whole slice, shoots what attacks it, and prints what happened and which story logs fired (run with `--headless --fixed-fps 60`)
 - `--no-enemies` : the same without the Left (to test the route alone)
-- `--shot=start|cache|lowair|beacon|dead|pistol|fire|hurt|lying|zombie|zombie_run|zombie_bite|zombie_die|zombie_rise` : puts the player in a spot, for screenshots
+- `--shot=start|intro|cache|lowair|patch|patch_close|beacon|end|dead|pistol|fire|hurt|lying|zombie|zombie_run|zombie_bite|zombie_die|zombie_rise` : puts the player in a spot, for screenshots
 
 ## Models, sound, and the private build
 
