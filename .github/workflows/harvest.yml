@@ -1,0 +1,53 @@
+name: Harvest photos (licence-checked)
+
+# Phase 2 of the asset pipeline. Searches Wikimedia Commons and Openverse (plus Pexels, Pixabay and
+# Unsplash when their free API keys exist as repository secrets), keeps only photos whose licence is safe
+# for this public repo, drops small / blurry / duplicate ones, and uploads a batch to the
+# "pipeline-harvest" release with a manifest, credits and one contact sheet per category.
+on:
+  workflow_dispatch:
+    inputs:
+      categories:
+        description: "Comma separated categories from pipeline/queries.json (empty = all)"
+        required: false
+        default: ""
+      per_category:
+        description: "Max photos kept per category"
+        required: false
+        default: "30"
+      sources:
+        description: "Sources to use"
+        required: false
+        default: "wikimedia,openverse,pexels,pixabay,unsplash"
+
+permissions:
+  contents: write
+
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+      PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
+      UNSPLASH_KEY: ${{ secrets.UNSPLASH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow numpy
+      - name: Harvest
+        run: |
+          python pipeline/harvest.py --out out --categories "${{ inputs.categories }}" \
+            --per-category "${{ inputs.per_category }}" --sources "${{ inputs.sources }}"
+          python pipeline/manifest.py out/manifest.json
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=${{ github.run_number }}
+          gh release view pipeline-harvest >/dev/null 2>&1 || gh release create pipeline-harvest --title pipeline-harvest --notes "Licence-checked photo batches"
+          (cd out && zip -qr ../harvest-$n-photos.zip photos)
+          cp out/manifest.json harvest-$n-manifest.json
+          cp out/CREDITS_public.md harvest-$n-credits.md
+          cp out/harvest_report.md harvest-$n-report.md
+          gh release upload pipeline-harvest harvest-$n-photos.zip harvest-$n-manifest.json harvest-$n-credits.md harvest-$n-report.md --clobber
+          for f in out/sheets/*.jpg; do cp "$f" "harvest-$n-sheet-$(basename $f)"; gh release upload pipeline-harvest "harvest-$n-sheet-$(basename $f)" --clobber; done
