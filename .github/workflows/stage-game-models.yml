@@ -17,6 +17,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download the source parts
         run: |
           set -e
@@ -52,6 +54,9 @@ jobs:
             unzip -q -j "$z" "$base/$n/Textures/*" -d "stage/models/crew/$n/Textures"
           done
           unzip -q -j src/rocketbox-avatars.part-006.zip "$base/Pilot_Male_01/_upstream/LICENSE.md" -d stage/models/crew
+          # the crew textures ship as 12 MB TGA files: shrink them to 1024 px JPEG/PNG (745 MB -> about 25 MB)
+          python3 -m pip install --quiet pillow
+          python3 game/tools/shrink_crew_textures.py stage/models/crew
           q='animation/quaternius-ual/tilakverse-assets/quaternius'
           unzip -q -j src/quaternius-ual.part-001.zip "$q/universal-animation-library/Unreal-Godot/UAL1.glb" -d stage/models/ual
           unzip -q -j src/quaternius-ual.part-001.zip "$q/universal-animation-library-2/Unreal-Godot/UAL2.glb" -d stage/models/ual
