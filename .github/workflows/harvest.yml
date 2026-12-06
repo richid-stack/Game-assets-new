@@ -35,9 +35,13 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install -q pillow numpy
       - name: Harvest
+        env:                                   # dispatch inputs reach the shell only through env vars
+          CATEGORIES: ${{ inputs.categories }}
+          PER_CATEGORY: ${{ inputs.per_category }}
+          SOURCES: ${{ inputs.sources }}
         run: |
-          python pipeline/harvest.py --out out --categories "${{ inputs.categories }}" \
-            --per-category "${{ inputs.per_category }}" --sources "${{ inputs.sources }}"
+          python pipeline/harvest.py --out out --categories "$CATEGORIES" \
+            --per-category "$PER_CATEGORY" --sources "$SOURCES"
           python pipeline/manifest.py out/manifest.json
       - name: Publish
         env:
