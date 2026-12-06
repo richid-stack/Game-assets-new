@@ -2,7 +2,8 @@ name: Stage game models
 
 # Cuts the few files the game needs out of the big asset releases and publishes them as one small
 # release ("game-models"), so building the game does not have to download gigabytes.
-# Only openly licensed files go in: Rocketbox Pilot_Male_01 (MIT) and Quaternius UAL 1 and 2 (CC0).
+# Only openly licensed files go in: Rocketbox profession avatars (MIT: the pilot and the launch-day crew)
+# and Quaternius UAL 1 and 2 (CC0).
 on:
   workflow_dispatch:
 
@@ -16,11 +17,16 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Download the two source parts
+      - uses: actions/checkout@v4
+
+      - name: Download the source parts
         run: |
           set -e
           mkdir -p src
-          gh release download assets-characters --repo "$GITHUB_REPOSITORY" -p 'rocketbox-avatars.part-006.zip' -D src
+          # parts 004-007 hold the Professions avatars (pilots, medical, construction)
+          for p in 004 005 006 007; do
+            gh release download assets-characters --repo "$GITHUB_REPOSITORY" -p "rocketbox-avatars.part-$p.zip" -D src
+          done
           gh release download assets-animation --repo "$GITHUB_REPOSITORY" -p 'quaternius-ual.part-001.zip' -D src
           ls -la src
 
@@ -32,6 +38,25 @@ jobs:
           unzip -q -j src/rocketbox-avatars.part-006.zip "$rb/Export/Pilot_Male_01.fbx" -d stage/models/pilot_m/Export
           unzip -q -j src/rocketbox-avatars.part-006.zip "$rb/Textures/*" -d stage/models/pilot_m/Textures
           unzip -q -j src/rocketbox-avatars.part-006.zip "$rb/_upstream/LICENSE.md" -d stage/models/pilot_m
+          # The launch-day crew (chapter one of the prologue): each is Export/<name>.fbx plus its textures.
+          declare -A PART=(
+            [Pilot_Female_01]=006 [Pilot_Female_02]=006 [Pilot_Male_02]=006 [Pilot_Male_03]=007
+            [Medical_Female_01]=005 [Medical_Male_04]=006
+            [Construction_Male_01]=004 [Construction_Female_01]=004
+          )
+          base='characters/rocketbox-avatars/Microsoft-Rocketbox/Assets/Avatars/Professions'
+          for n in "${!PART[@]}"; do
+            z="src/rocketbox-avatars.part-${PART[$n]}.zip"
+            mkdir -p "stage/models/crew/$n/Export" "stage/models/crew/$n/Textures"
+            if ! unzip -q -j "$z" "$base/$n/Export/$n.fbx" -d "stage/models/crew/$n/Export"; then
+              echo "::error::missing $n in $z"; unzip -l "$z" | grep "Professions/$n/" | head -20; exit 1
+            fi
+            unzip -q -j "$z" "$base/$n/Textures/*" -d "stage/models/crew/$n/Textures"
+          done
+          unzip -q -j src/rocketbox-avatars.part-006.zip "$base/Pilot_Male_01/_upstream/LICENSE.md" -d stage/models/crew
+          # the crew textures ship as 12 MB TGA files: shrink them to 1024 px JPEG/PNG (745 MB -> about 25 MB)
+          python3 -m pip install --quiet pillow
+          python3 game/tools/shrink_crew_textures.py stage/models/crew
           q='animation/quaternius-ual/tilakverse-assets/quaternius'
           unzip -q -j src/quaternius-ual.part-001.zip "$q/universal-animation-library/Unreal-Godot/UAL1.glb" -d stage/models/ual
           unzip -q -j src/quaternius-ual.part-001.zip "$q/universal-animation-library-2/Unreal-Godot/UAL2.glb" -d stage/models/ual
@@ -40,6 +65,7 @@ jobs:
 
           pilot_m/  Microsoft Rocketbox Avatar Library, Pilot_Male_01 (https://github.com/microsoft/Microsoft-Rocketbox)
                     MIT License, Copyright (c) 2020 Microsoft. Full text in pilot_m/LICENSE.md.
+          crew/     More Rocketbox profession avatars (pilots, medical, construction), same MIT licence, text in crew/LICENSE.md.
           ual/      Universal Animation Library 1 and 2 by Quaternius (https://quaternius.com). CC0 1.0 (public domain).
           TXT
           find stage -type f | sort
@@ -49,5 +75,5 @@ jobs:
       - name: Publish the game-models release
         run: |
           gh release view game-models --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create game-models --repo "$GITHUB_REPOSITORY" \
-            --title "game-models" --notes "The few model files the Godot game needs (Rocketbox Pilot_Male_01, MIT; Quaternius UAL 1 and 2, CC0). Made by the Stage game models workflow; fetched by game/fetch_models.sh."
+            --title "game-models" --notes "The few model files the Godot game needs (Rocketbox pilot and crew avatars, MIT; Quaternius UAL 1 and 2, CC0). Made by the Stage game models workflow; fetched by game/fetch_models.sh."
           gh release upload game-models game-models.zip --repo "$GITHUB_REPOSITORY" --clobber

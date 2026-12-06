@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## -> attack (bite, tears the suit) -> dead.
 
 const Retarget := preload("res://retarget.gd")
+const NameTape := preload("res://nametape.gd")
 
 const MODEL := "res://models/pilot_m/Export/Pilot_Male_01.fbx"
 const TEX_DIR := "res://models/pilot_m/Textures/"
@@ -107,61 +108,9 @@ func _build_model() -> void:
 	anim.animation_finished.connect(_on_anim_finished)
 
 
-## A name tape on the right breast. It is placed every time the skeleton updates, from where the shoulders, the
-## spine and the pelvis actually are in that pose, so it follows the chest through the shamble and the fall
-## and does not depend on this rig's bone axes (the retargeted clips do not keep the rest-pose bone frames).
-var _tape: Node3D
-var _tape_bones := PackedInt32Array()      # right shoulder, left shoulder, pelvis, lower chest, upper chest
-
-
+## The story's named Left wears a name tape on the chest (nametape.gd).
 func _build_patch() -> void:
-	_tape_bones = PackedInt32Array([
-		skeleton.find_bone("Bip01 R UpperArm"), skeleton.find_bone("Bip01 L UpperArm"),
-		skeleton.find_bone("Bip01 Pelvis"), skeleton.find_bone("Bip01 Spine1"), skeleton.find_bone("Bip01 Spine2")])
-	for i in _tape_bones:
-		if i < 0:
-			return
-	_tape = Node3D.new()
-	_tape.name = "NameTape"
-	_tape.top_level = true                 # placed in world space by _place_patch
-	add_child(_tape)
-	var cloth := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.19, 0.055)       # a quad faces +Z, the way the tape's own z axis points (out of the chest)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.58, 0.59, 0.53)
-	mat.roughness = 1.0
-	quad.material = mat
-	cloth.mesh = quad
-	_tape.add_child(cloth)
-	var text := Label3D.new()
-	text.text = patch
-	text.font_size = 38
-	text.pixel_size = 0.0011
-	text.modulate = Color(0.05, 0.05, 0.05)
-	text.outline_size = 0
-	text.double_sided = false
-	text.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	text.position = Vector3(0, 0, 0.002)
-	_tape.add_child(text)
-	skeleton.skeleton_updated.connect(_place_patch)
-
-
-func _place_patch() -> void:
-	if _tape == null or not is_instance_valid(skeleton):
-		return
-	var sx := skeleton.global_transform
-	var p: Array[Vector3] = []
-	for i in _tape_bones:
-		p.append(sx * skeleton.get_bone_global_pose(i).origin)
-	var right := (p[0] - p[1]).normalized()                  # to the wearer's right, along the shoulders
-	var spine := (p[4] - p[2]).normalized()                  # up the torso
-	var out := spine.cross(right).normalized()               # out of the chest
-	var up := right.cross(out).normalized()
-	# the right breast: a little above the lower chest, towards the right shoulder, on the front of the jacket
-	var centre := p[3].lerp(p[4], 0.55) + right * 0.085 + out * PATCH_DEPTH
-	# x is the reading direction (the wearer's left, to someone facing them), y up, z out of the cloth
-	_tape.global_transform = Transform3D(Basis(-right, up, out), centre)
+	NameTape.attach(self, skeleton, patch, PATCH_DEPTH)
 
 
 func _model_yaw() -> float:

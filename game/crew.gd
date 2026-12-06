@@ -1,0 +1,226 @@
+extends Node3D
+## A living person on the pad: a Microsoft Rocketbox profession avatar (MIT) with Quaternius Universal Animation
+## Library clips (CC0) moved onto its skeleton at load time (retarget.gd), a name tape, and an optional walk route.
+##
+## Animations are in place (no root motion): this node moves itself along `route` when it has one.
+
+const Retarget := preload("res://retarget.gd")
+const NameTape := preload("res://nametape.gd")
+
+const UAL1 := "res://models/ual/UAL1.glb"
+const UAL2 := "res://models/ual/UAL2.glb"
+const DIR := "res://models/crew/"
+
+# animation name in the library -> [file, clip in that file]
+const CLIPS := {
+	"idle": ["UAL1", "Idle"],
+	"talk": ["UAL1", "Idle_Talking"],
+	"look": ["UAL1", "Idle_LookAround"],
+	"tired": ["UAL1", "Idle_Tired"],
+	"work": ["UAL1", "Interact"],
+	"walk": ["UAL1", "Walk"],
+	"fold": ["UAL2", "Idle_FoldArms"],
+	"radio": ["UAL2", "Idle_TalkingPhone"],
+}
+
+var who := "Pilot_Female_01"                 # folder under res://models/crew/ (also the fbx name)
+var tape := ""                               # text on the chest tape, "" for none
+var tape_depth := 0.10                       # crew jackets sit closer to the body than the Left's does
+var clip := "idle"                           # the clip playing when nothing else is going on
+var extra_clips: Array = []                  # other clips to prepare (clip and "walk" are added for you)
+var route: Array = []                        # Vector3 waypoints (world space); the crew member walks them in a loop
+var walk_speed := 1.25
+var pause_at_points := 4.0                   # seconds standing at each waypoint
+var stand_clip := "idle"                     # what to do while paused at a waypoint
+var model: Node3D
+var anim: AnimationPlayer
+var skeleton: Skeleton3D
+
+var _leg := 0
+var _wait := 0.0
+var _yaw_target := 0.0
+var _walking := false
+
+static var _tex_cache := {}
+
+
+func _ready() -> void:
+	var path := DIR + who + "/Export/" + who + ".fbx"
+	var ps := load(path) as PackedScene
+	if ps == null:
+		push_warning("crew model missing: " + path)
+		return
+	model = ps.instantiate() as Node3D
+	add_child(model)
+	# you cannot walk through a person
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.3
+	cap.height = 1.75
+	cs.shape = cap
+	cs.position.y = 0.875
+	body.add_child(cs)
+	add_child(body)
+	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
+	for c in model.get_children():
+		if c is AnimationPlayer:
+			c.queue_free()
+	_set_materials()
+	anim = AnimationPlayer.new()
+	anim.name = "Anim"
+	model.add_child(anim)
+	anim.add_animation_library("", _make_library())
+	model.rotation.y = _model_yaw()
+	anim.play(clip)
+	anim.seek(randf() * maxf(0.1, anim.current_animation_length), true)     # so neighbours are not in step
+	if tape != "":
+		NameTape.attach(self, skeleton, tape, tape_depth, true)
+	if not route.is_empty():
+		_yaw_target = rotation.y
+		_wait = 0.1
+
+
+func _wanted() -> Array:
+	var w: Array = [clip, stand_clip]
+	w.append_array(extra_clips)
+	if not route.is_empty():
+		w.append("walk")
+	return w
+
+
+func _model_yaw() -> float:
+	var foot := skeleton.find_bone("Bip01 L Foot")
+	var toe := skeleton.find_bone("Bip01 L Toe0")
+	var rig := Retarget.Rig.new(skeleton, model)
+	var f := rig.pos_m[toe] - rig.pos_m[foot]
+	f.y = 0.0
+	if f.length() < 1e-5:
+		return 0.0
+	return f.signed_angle_to(Vector3(0, 0, -1), Vector3.UP)
+
+
+func _make_library() -> AnimationLibrary:
+	var lib := AnimationLibrary.new()
+	var dst_rig := Retarget.Rig.new(skeleton, model)
+	var bone_map := Retarget.ual_to_bip01()
+	var skel_path := String(model.get_path_to(skeleton))
+	var wanted := _wanted()
+	for which in ["UAL1", "UAL2"]:
+		var scene: Node = null
+		var src_rig = null
+		for key in CLIPS:
+			var spec: Array = CLIPS[key]
+			if spec[0] != which or not (key in wanted) or lib.has_animation(key):
+				continue
+			if scene == null:
+				scene = (load(UAL1 if which == "UAL1" else UAL2) as PackedScene).instantiate()
+				var src_sk := scene.find_child("Skeleton3D", true, false) as Skeleton3D
+				var yaw := Retarget.yaw_between(src_sk, scene, skeleton, model, "foot_l", "ball_l", "Bip01 L Foot", "Bip01 L Toe0")
+				src_rig = Retarget.Rig.new(src_sk, scene, yaw)
+			var ap := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			var a := ap.get_animation(spec[1])
+			if a == null:
+				push_warning("missing animation " + String(spec[1]))
+				continue
+			var out := Retarget.convert(src_rig, dst_rig, bone_map, a, skel_path, "pelvis", "Bip01 Pelvis")
+			out.loop_mode = Animation.LOOP_LINEAR
+			lib.add_animation(key, out)
+		if scene:
+			scene.free()
+	return lib
+
+
+## Loads an avatar texture (jpg or png, see tools/shrink_crew_textures.py) and gives it mipmaps (imported textures
+## come without them, which shimmers).
+func _tex(base: String, normal := false) -> Texture2D:
+	if _tex_cache.has(base):
+		return _tex_cache[base]
+	var t: Texture2D = null
+	for ext in [".jpg", ".png"]:
+		if ResourceLoader.exists(base + ext):
+			t = load(base + ext) as Texture2D
+			break
+	if t == null:
+		_tex_cache[base] = null
+		return null
+	var img := t.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.generate_mipmaps(normal)
+	var out := ImageTexture.create_from_image(img)
+	_tex_cache[base] = out
+	return out
+
+
+## The avatar's own textures on plain PBR materials. Surface names look like "f168_body", "f168_head", "m111_helmet".
+func _set_materials() -> void:
+	var dir := DIR + who + "/Textures/"
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in range(m.mesh.get_surface_count()):
+			var old := m.mesh.surface_get_material(i) as BaseMaterial3D
+			if old == null:
+				continue
+			var key := String(old.resource_name)
+			var color := _tex(dir + key + "_color")
+			if color == null:
+				continue
+			var sm := StandardMaterial3D.new()
+			sm.albedo_texture = color
+			var nrm := _tex(dir + key + "_normal", true)
+			if nrm:
+				sm.normal_enabled = true
+				sm.normal_texture = nrm
+			sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			sm.roughness = 0.85
+			sm.metallic_specular = 0.3
+			if key.contains("head"):
+				sm.roughness = 0.55
+				sm.metallic_specular = 0.4
+				sm.subsurf_scatter_enabled = true
+				sm.subsurf_scatter_strength = 0.2
+			elif key.contains("opacity"):
+				sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				sm.alpha_scissor_threshold = 0.5
+			m.set_surface_override_material(i, sm)
+
+
+# --- behaviour --------------------------------------------------------------------------------------------
+
+func play(name: String, blend := 0.3) -> void:
+	if anim and anim.has_animation(name) and anim.current_animation != name:
+		anim.play(name, blend)
+
+
+## Turns on the spot to face a point (world space).
+func face_point(p: Vector3) -> void:
+	var d := p - global_position
+	d.y = 0.0
+	if d.length() > 0.01:
+		rotation.y = atan2(-d.x, -d.z)
+		_yaw_target = rotation.y
+
+
+func _process(delta: float) -> void:
+	if route.is_empty() or anim == null:
+		return
+	if _wait > 0.0:
+		_wait -= delta
+		if _walking:
+			_walking = false
+			play(stand_clip)
+		return
+	var target: Vector3 = route[_leg]
+	var d := target - global_position
+	d.y = 0.0
+	if d.length() < 0.15:
+		_leg = (_leg + 1) % route.size()
+		_wait = pause_at_points
+		return
+	if not _walking:
+		_walking = true
+		play("walk")
+	_yaw_target = atan2(-d.x, -d.z)
+	rotation.y = lerp_angle(rotation.y, _yaw_target, 1.0 - exp(-delta * 6.0))
+	global_position += d.normalized() * minf(walk_speed * delta, d.length())
