@@ -47,6 +47,7 @@ Test switches, after `--` on the command line:
 - `--bot` : a bot plays the whole slice, shoots what attacks it, and prints what happened and which story logs fired (run with `--headless --fixed-fps 60`)
 - `--no-enemies` : the same without the Left (to test the route alone)
 - `--prologue` : with `--bot`, the bot plays Earth first (lift, hatch) and then the slice; `--skip-prologue` starts on Tessera-4 (the bot and the planet `--shot`s do that by default)
+- `--film` : a scripted walk through the whole prologue (the bot looks at the crew, the hull and the sky, waits for each line, then boards); meant for `--write-movie`, e.g. `godot --path game --write-movie out.avi --fixed-fps 24 -- --film`. It quits by itself at the end card
 - `--shot=pad_start|pad_van|pad_gate|pad_naming|pad_base|pad_crew|pad_crew2|pad_tape|pad_rocket|pad_lift|pad_ride|pad_top|pad_hatch|pad_sky|pad_card` : the same for the pad
 - `--shot=start|intro|cache|lowair|patch|patch_close|beacon|end|dead|pistol|fire|hurt|lying|zombie|zombie_run|zombie_bite|zombie_die|zombie_rise` : puts the player in a spot, for screenshots
 
