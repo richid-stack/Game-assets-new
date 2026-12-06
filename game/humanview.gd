@@ -21,10 +21,13 @@ const BREATHE := true             # keep the clip playing (a slow chest and shou
 var grip_pos := Vector3(-0.040, 0.100, 0.045)
 var grip_euler := Vector3(0.0, 0.0, 0.0)          # degrees, extra turn on top of the base mapping below
 # The left (support) hand: where its wrist goes, in the pistol's space, and how it is turned.
-var left_pos := Vector3(-0.040, -0.035, 0.115)
+var left_pos := Vector3(-0.048, -0.012, 0.082)
 var left_euler := Vector3.ZERO
 var left_pole := Vector3(-0.30, -0.50, 0.60)       # which way the left elbow points, in the pistol's space
 var left_enabled := true
+# Extra finger curl (degrees about each finger bone's own X axis, on top of the clip's pose). The support hand's
+# fingers wrap the front of the grip under the trigger guard instead of lying out flat along it.
+var left_finger_curl := 40.0
 var right_pole := Vector3(0.40, -0.50, 0.60)       # which way the right elbow points, in the pistol's space
 var eye_offset := Vector3(0.0, 0.10, 0.09)         # eyes relative to the head bone (character's own space)
 
@@ -82,6 +85,9 @@ func build() -> bool:
 		anim.pause()
 	_ik = ArmIK.new()
 	skel.add_child(_ik)
+	for f in ["Index", "Middle", "Ring", "Pinky"]:
+		for j in ["1", "2", "3"]:
+			_ik.finger_curl["mixamorig_LeftHand%s%s" % [f, j]] = Vector3(deg_to_rad(left_finger_curl), 0.0, 0.0)
 	return true
 
 
