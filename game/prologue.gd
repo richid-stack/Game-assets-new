@@ -602,8 +602,6 @@ func _build_tower() -> void:
 		var cable := Kit.box(self, Vector3(TOWER_X * -1.0 - HULL_R - 2.0, 0.18, 0.18), Vector3(TOWER_X * 0.5 - 2.5, 41.0 + k * 0.5, -1.0 + k), Kit.flat(Color(0.1, 0.1, 0.1), 0.8))
 		cable.name = "Cable%d" % k
 	Kit.box(self, Vector3(8.0, 0.7, 2.0), Vector3(-9.0, 40.0, 0.0), steel)       # the umbilical arm itself
-	# the safety slide-wire basket: you do not want to need it
-	Kit.box(self, Vector3(1.4, 1.2, 1.4), Vector3(TOWER_X + 6.0, 63.0, 3.2), Kit.flat(Color(0.78, 0.70, 0.12), 0.6))
 
 
 func _build_lift() -> void:
@@ -870,10 +868,10 @@ func _build_hud() -> void:
 		l.offset_left = 160.0
 		l.offset_right = -160.0
 		l.modulate.a = 0.0
-	_card_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_card_title.offset_bottom = -40.0
-	_card_body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_card_body.offset_top = 70.0
+	_card_title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_card_title.offset_bottom = -400.0
+	_card_body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_card_body.offset_top = 350.0
 
 
 func _label(parent: Control, text: String, size: int, col: Color) -> Label:

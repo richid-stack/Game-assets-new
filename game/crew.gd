@@ -52,6 +52,16 @@ func _ready() -> void:
 		return
 	model = ps.instantiate() as Node3D
 	add_child(model)
+	# you cannot walk through a person
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.3
+	cap.height = 1.75
+	cs.shape = cap
+	cs.position.y = 0.875
+	body.add_child(cs)
+	add_child(body)
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	for c in model.get_children():
 		if c is AnimationPlayer:
