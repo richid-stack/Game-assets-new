@@ -14,6 +14,8 @@ var right_basis := Basis.IDENTITY
 var right_pole := Vector3(0, -1, 0)
 var debug := {}                        # last solve: hand position and error per side (for tests)
 var reach := 0.0                       # 0..1 after solving: how fully the arm could reach (1 = reached)
+var finger_curl := {}                  # bone name -> Vector3 (radians about the bone's own x, y, z) added on top of the clip's pose
+var _finger_idx := {}
 
 
 func _process_modification() -> void:
@@ -26,6 +28,13 @@ func _process_modification() -> void:
 		_solve(sk, "Right", right_target, right_basis, right_pole)
 	if left_enabled:
 		_solve(sk, "Left", left_target, left_basis, left_pole)
+	for n in finger_curl:
+		if not _finger_idx.has(n):
+			_finger_idx[n] = sk.find_bone(n)
+		var i: int = _finger_idx[n]
+		if i >= 0:
+			var e: Vector3 = finger_curl[n]
+			sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i) * Quaternion.from_euler(e))
 
 
 func _solve(sk: Skeleton3D, side: String, target: Vector3, hand_basis: Basis, pole: Vector3) -> void:
