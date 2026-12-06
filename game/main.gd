@@ -14,8 +14,9 @@ const HudScript := preload("res://hud.gd")
 const EnemyScript := preload("res://enemy.gd")
 const AudioScript := preload("res://audio.gd")
 const WeaponScript := preload("res://weapon.gd")
+const PrologueScript := preload("res://prologue.gd")
+const Kit := preload("res://kit.gd")
 
-const TEX := "res://textures/"
 
 const SKY_CODE := """
 shader_type sky;
@@ -129,6 +130,7 @@ var enemies_on := true
 # story
 const INTRO_SECONDS := 12.0
 var named_left: Node3D                # the Left with the name tape (VOSS E.)
+var _prologue: Node3D                 # chapter one on Earth while it is running
 var _intro_t := -1.0                  # >= 0 while the opening card is up
 var _mission_t := 0.0                 # recorder clock: seconds since you could first move
 var _beats := {}                      # story beats already shown
@@ -140,13 +142,38 @@ func _ready() -> void:
 	noise.frequency = 0.012
 	noise.fractal_octaves = 5
 	noise.seed = 7
+	var want_prologue := true
 	for a in OS.get_cmdline_user_args():
 		if a == "--bot":
 			bot_on = true
 		elif a == "--no-enemies":
 			enemies_on = false
+		elif a == "--skip-prologue":
+			want_prologue = false
 		elif a.begins_with("--shot="):
 			shot_name = a.substr(7)
+	# The game opens on Earth. The test bot and the planet screenshots go straight to Tessera-4,
+	# unless asked for the prologue (--prologue, or a pad_* shot).
+	var forced := OS.get_cmdline_user_args().has("--prologue") or shot_name.begins_with("pad_")
+	if (bot_on or shot_name != "") and not forced:
+		want_prologue = false
+	if want_prologue and ResourceLoader.exists("res://models/crew/Pilot_Female_01/Export/Pilot_Female_01.fbx"):
+		_prologue = PrologueScript.new()
+		_prologue.finished.connect(_on_prologue_finished)
+		add_child(_prologue)
+		return
+	_start_planet()
+
+
+func _on_prologue_finished() -> void:
+	if _prologue:
+		_prologue.queue_free()
+		_prologue = null
+	_start_planet()
+
+
+## Everything on Tessera-4, built once the prologue is over (or straight away without it).
+func _start_planet() -> void:
 	_setup_pads()
 	_build_environment()
 	_build_terrain()
@@ -159,7 +186,7 @@ func _ready() -> void:
 	_spawn_weapon()
 	if enemies_on and not shot_name.begins_with("zombie") and shot_name != "pistol":
 		_spawn_enemies()
-	if shot_name != "":
+	if shot_name != "" and not shot_name.begins_with("pad_"):
 		_setup_shot(shot_name)
 	elif bot_on:
 		player.bot_active = true
@@ -243,33 +270,8 @@ func _build_environment() -> void:
 	add_child(we)
 
 
-## Builds a PBR material from a Poly Haven set in res://textures/<set>/.
-## Triplanar in world space, so the texture keeps the same size on any rock or slope.
 func _pbr(set_name: String, per_metre: float, tint: Color, rough_mul: float = 1.0, normal_strength: float = 1.0, metal := false) -> StandardMaterial3D:
-	var base := TEX + set_name + "/" + set_name
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(base + "_Diffuse_2k.jpg")
-	m.albedo_color = tint
-	if metal and ResourceLoader.exists(base + "_Metal_2k.jpg"):
-		m.metallic = 1.0
-		m.metallic_texture = load(base + "_Metal_2k.jpg")
-		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	m.normal_enabled = true
-	m.normal_texture = load(base + "_nor_gl_2k.jpg")
-	m.normal_scale = normal_strength
-	m.roughness_texture = load(base + "_Rough_2k.jpg")
-	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	m.roughness = rough_mul
-	m.ao_enabled = true
-	m.ao_texture = load(base + "_AO_2k.jpg")
-	m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	m.ao_light_affect = 0.7
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_triplanar_sharpness = 5.0
-	m.uv1_scale = Vector3(per_metre, per_metre, per_metre)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	return m
+	return Kit.pbr(set_name, per_metre, tint, rough_mul, normal_strength, metal)
 
 
 func _build_terrain() -> void:
@@ -496,23 +498,11 @@ func _build_light() -> void:
 # --- points of interest -------------------------------------------------------------------------
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	parent.add_child(mi)
-	return mi
+	return Kit.box(parent, size, pos, mat)
 
 
 func _emissive(col: Color, energy: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.emission_enabled = true
-	m.emission = col
-	m.emission_energy_multiplier = energy
-	return m
+	return Kit.emissive(col, energy)
 
 
 func _build_pois() -> void:
@@ -655,6 +645,8 @@ func _air_seconds() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	if player == null:
+		return                       # still in the prologue
 	_elapsed += delta
 	if bot_on and shot_name == "":
 		_bot_step(delta)

@@ -10,6 +10,17 @@ the Godot editor; the Windows build workflow does it for you). The sky and the r
 made in code. HDRIs and models are in this repo's `assets-*` releases (see `CATALOG.md` in the
 `assets-index` release).
 
+## The prologue: Earth, Pad 3, dawn
+
+The game now opens on Earth (`prologue.gd`, about three minutes). You walk the last 180 m of the road to the vehicle with
+the crew: ABARA and HOLLIS by the transport van, MENDES and OBI at the gate house, pad lead NAIR and Commander LINDQVIST at the
+foot of the tower. At 05:57 the commander names the ship and a painter on a mast lift stencils MERIDIAN down the hull (you
+see it again from the lift). Press **E** at the lift, ride up with the commander and the doctor, and **E** again at the hatch.
+Then the ship's launch and the long way out are one title card, and the Tessera-4 slice below begins.
+**Enter** skips the prologue. The crew are Rocketbox avatars wearing name tapes (`crew.gd`, `nametape.gd`); the pad, tower and
+vehicle are primitive stand-ins built in code with Poly Haven concrete and asphalt. The names and the dialogue are provisional.
+Chapters two (launch, transit) and three (descent) are not built yet.
+
 ## Playing the slice (Tessera-4)
 
 You are J. Voss, engineer on the relief ship MERIDIAN, sent after the first expedition (HALCYON) went silent.
@@ -35,12 +46,15 @@ The names (J. Voss, E. Voss, Meridian, Halcyon) are provisional and live in `pla
 Test switches, after `--` on the command line:
 - `--bot` : a bot plays the whole slice, shoots what attacks it, and prints what happened and which story logs fired (run with `--headless --fixed-fps 60`)
 - `--no-enemies` : the same without the Left (to test the route alone)
+- `--prologue` : with `--bot`, the bot plays Earth first (lift, hatch) and then the slice; `--skip-prologue` starts on Tessera-4 (the bot and the planet `--shot`s do that by default)
+- `--shot=pad_start|pad_van|pad_gate|pad_naming|pad_base|pad_crew|pad_crew2|pad_tape|pad_rocket|pad_lift|pad_ride|pad_top|pad_hatch|pad_sky|pad_card` : the same for the pad
 - `--shot=start|intro|cache|lowair|patch|patch_close|beacon|end|dead|pistol|fire|hurt|lying|zombie|zombie_run|zombie_bite|zombie_die|zombie_rise` : puts the player in a spot, for screenshots
 
 ## Models, sound, and the private build
 
-- `fetch_models.sh` downloads the Rocketbox pilot (MIT) and the Quaternius animations (CC0) from the `game-models` release into
-  `game/models/`. The **Stage game models** workflow makes that release. The animations are moved onto the pilot's skeleton at
+- `fetch_models.sh` downloads the Rocketbox pilot and the eight launch-day crew (MIT; crew textures shrunk to 1024 px by
+  `tools/shrink_crew_textures.py`) and the Quaternius animations (CC0) from the `game-models` release into
+  `game/models/`. The **Stage game models** workflow makes that release. The animations are moved onto each avatar's skeleton at
   load time by `retarget.gd`.
 - All sound in this repo is synthesised by `tools/make_sounds.py` (numpy, scipy, ffmpeg) into `game/audio/`, so it can be shared.
   `audio.gd` plays a sound "slot" from `res://private/audio/` first and from `res://audio/` otherwise.

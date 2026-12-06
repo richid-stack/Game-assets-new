@@ -11,15 +11,17 @@ const DEFAULT_DEPTH := 0.17         # how far in front of the spine bones the ja
 
 var skeleton: Skeleton3D
 var depth := DEFAULT_DEPTH
-var _bones := PackedInt32Array()    # right shoulder, left shoulder, pelvis, lower chest, upper chest
+var from_neck := false              # anchor the tape on the line from the upper chest to the neck (slimmer, shorter torsos)
+var _bones := PackedInt32Array()    # right shoulder, left shoulder, pelvis, lower chest, upper chest, neck
 
 
 ## Sews `text` onto `skeleton`'s wearer. `holder` is any node that lives as long as the skeleton does.
-static func attach(holder: Node, sk: Skeleton3D, text: String, jacket_depth := DEFAULT_DEPTH) -> Node3D:
+static func attach(holder: Node, sk: Skeleton3D, text: String, jacket_depth := DEFAULT_DEPTH, neck_anchor := false) -> Node3D:
 	var t := (load("res://nametape.gd") as GDScript).new() as Node3D
 	t.name = "NameTape"
 	t.skeleton = sk
 	t.depth = jacket_depth
+	t.from_neck = neck_anchor
 	t.top_level = true                       # placed in world space by _place
 	holder.add_child(t)
 	if not t._build(text):
@@ -31,13 +33,15 @@ static func attach(holder: Node, sk: Skeleton3D, text: String, jacket_depth := D
 func _build(text: String) -> bool:
 	_bones = PackedInt32Array([
 		skeleton.find_bone("Bip01 R UpperArm"), skeleton.find_bone("Bip01 L UpperArm"),
-		skeleton.find_bone("Bip01 Pelvis"), skeleton.find_bone("Bip01 Spine1"), skeleton.find_bone("Bip01 Spine2")])
+		skeleton.find_bone("Bip01 Pelvis"), skeleton.find_bone("Bip01 Spine1"), skeleton.find_bone("Bip01 Spine2"),
+		skeleton.find_bone("Bip01 Neck")])
 	for i in _bones:
 		if i < 0:
 			return false
 	var cloth := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.19, 0.055)         # a quad faces +Z, the way the tape's own z axis points (out of the chest)
+	# a quad faces +Z, the way the tape's own z axis points (out of the chest); longer names get a longer tape
+	quad.size = Vector2(0.19 * maxf(1.0, text.length() / 7.0), 0.055)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.58, 0.59, 0.53)
 	mat.roughness = 1.0
@@ -71,5 +75,7 @@ func _place() -> void:
 	var up := right.cross(out).normalized()
 	# the right breast: a little above the lower chest, towards the right shoulder, on the front of the jacket
 	var centre := p[3].lerp(p[4], 0.55) + right * 0.085 + out * depth
+	if from_neck:
+		centre = p[4].lerp(p[5], 0.14) + right * 0.085 + out * depth
 	# x is the reading direction (the wearer's left, to someone facing them), y up, z out of the cloth
 	global_transform = Transform3D(Basis(-right, up, out), centre)
