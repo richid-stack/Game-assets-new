@@ -26,6 +26,11 @@ const LETTER_SECS := 5.0              # the painter does one letter this often
 const NAME := "MERIDIAN"
 const STENCIL_TOP := 31.0
 const STENCIL_STEP := 2.8
+const SKY_DIR := "res://models/sky/"
+const SKY_FILE := "kloppenheim_06_puresky_2k"       # Poly Haven HDRI, CC0 (staged by the "Stage game models" workflow)
+const SKY_SUN := Vector2(0.608, 0.459)              # where the sun is in that picture (u across, v down)
+const SKY_ENERGY := 0.5
+const SKY_TURN := 1.0                               # +1 or -1: which way Environment.sky_rotation turns the picture
 const HULL_FACE := Vector3(-0.7071, 0.0, 0.7071)   # the side of the hull the name goes on: toward the road, away from the sun
 
 const START := Vector3(0.0, 0.0, 178.0)
@@ -110,22 +115,50 @@ func _ready() -> void:
 
 # --- the world ---------------------------------------------------------------------------------------------
 
+## The photographed sky, or null (not staged, or no renderer to read it: the headless bot runs on the procedural sky).
+func _sky_texture() -> Texture2D:
+	if DisplayServer.get_name() == "headless":
+		return null
+	var path := SKY_DIR + SKY_FILE + ".hdr"
+	if not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+
 func _build_environment() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.17, 0.27, 0.48)
-	sky_mat.sky_horizon_color = Color(0.96, 0.66, 0.48)
-	sky_mat.sky_curve = 0.22
-	sky_mat.ground_horizon_color = Color(0.70, 0.52, 0.42)
-	sky_mat.ground_bottom_color = Color(0.20, 0.17, 0.17)
-	sky_mat.ground_curve = 0.06
-	sky_mat.sun_angle_max = 28.0
-	sky_mat.sun_curve = 0.12
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	var toward_sun := Vector3(0.80, 0.14, -0.45).normalized()       # a few degrees above the east-north-east horizon
+	var pano := _sky_texture()
+	var sky_yaw := 0.0
+	if pano:
+		# a real photographed dawn sky (Poly Haven, CC0), turned so its sun sits where the sun light shines from
+		var pm := PanoramaSkyMaterial.new()
+		pm.panorama = pano
+		pm.energy_multiplier = SKY_ENERGY
+		sky.sky_material = pm
+		var th := SKY_SUN.x * TAU
+		var ph := SKY_SUN.y * PI
+		var d := Vector3(sin(th) * sin(ph), cos(ph), -cos(th) * sin(ph))
+		var want_az := atan2(toward_sun.x, -toward_sun.z)
+		sky_yaw = (atan2(d.x, -d.z) - want_az) * SKY_TURN
+		var flat := Vector2(d.x, d.z).length()
+		toward_sun = Vector3(sin(want_az) * flat, d.y, -cos(want_az) * flat)      # same height as the sun in the picture
+	else:
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color(0.17, 0.27, 0.48)
+		sky_mat.sky_horizon_color = Color(0.96, 0.66, 0.48)
+		sky_mat.sky_curve = 0.22
+		sky_mat.ground_horizon_color = Color(0.70, 0.52, 0.42)
+		sky_mat.ground_bottom_color = Color(0.20, 0.17, 0.17)
+		sky_mat.ground_curve = 0.06
+		sky_mat.sun_angle_max = 28.0
+		sky_mat.sun_curve = 0.12
+		sky.sky_material = sky_mat
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
+	env.sky_rotation = Vector3(0.0, sky_yaw, 0.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.9
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -155,7 +188,7 @@ func _build_environment() -> void:
 	we.environment = env
 	add_child(we)
 
-	# the sun, a few degrees above the east-north-east horizon
+	# the sun
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.70, 0.47)
 	sun.light_energy = 2.1
@@ -164,7 +197,6 @@ func _build_environment() -> void:
 	sun.shadow_blur = 1.4
 	sun.directional_shadow_max_distance = 260.0
 	sun.light_volumetric_fog_energy = 1.0
-	var toward_sun := Vector3(0.80, 0.14, -0.45).normalized()
 	sun.transform = Transform3D(Basis.looking_at(-toward_sun, Vector3.UP), Vector3.ZERO)
 	add_child(sun)
 

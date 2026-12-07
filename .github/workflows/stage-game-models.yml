@@ -3,7 +3,7 @@ name: Stage game models
 # Cuts the few files the game needs out of the big asset releases and publishes them as one small
 # release ("game-models"), so building the game does not have to download gigabytes.
 # Only openly licensed files go in: Rocketbox profession avatars (MIT: the pilot and the launch-day crew)
-# and Quaternius UAL 1 and 2 (CC0).
+# and Quaternius UAL 1 and 2 (CC0), plus one Poly Haven sky photograph (CC0) for the prologue.
 on:
   workflow_dispatch:
 
@@ -28,6 +28,7 @@ jobs:
             gh release download assets-characters --repo "$GITHUB_REPOSITORY" -p "rocketbox-avatars.part-$p.zip" -D src
           done
           gh release download assets-animation --repo "$GITHUB_REPOSITORY" -p 'quaternius-ual.part-001.zip' -D src
+          gh release download assets-environments --repo "$GITHUB_REPOSITORY" -p 'polyhaven-hdris.part-001.zip' -D src
           ls -la src
 
       - name: Pick out the files
@@ -60,6 +61,9 @@ jobs:
           q='animation/quaternius-ual/tilakverse-assets/quaternius'
           unzip -q -j src/quaternius-ual.part-001.zip "$q/universal-animation-library/Unreal-Godot/UAL1.glb" -d stage/models/ual
           unzip -q -j src/quaternius-ual.part-001.zip "$q/universal-animation-library-2/Unreal-Godot/UAL2.glb" -d stage/models/ual
+          # the prologue's dawn sky: a Poly Haven HDRI (CC0), 2k
+          mkdir -p stage/models/sky
+          unzip -q -j src/polyhaven-hdris.part-001.zip 'environments/polyhaven-hdris/kloppenheim_06_puresky/kloppenheim_06_puresky_2k.hdr' -d stage/models/sky
           cat > stage/models/LICENSES.txt <<'TXT'
           Models used by the game (fetched by game/fetch_models.sh, not stored in git).
 
@@ -67,6 +71,7 @@ jobs:
                     MIT License, Copyright (c) 2020 Microsoft. Full text in pilot_m/LICENSE.md.
           crew/     More Rocketbox profession avatars (pilots, medical, construction), same MIT licence, text in crew/LICENSE.md.
           ual/      Universal Animation Library 1 and 2 by Quaternius (https://quaternius.com). CC0 1.0 (public domain).
+          sky/      "Kloppenheim 06 (Pure Sky)" HDRI by Greg Zaal and Jarod Guest, Poly Haven (https://polyhaven.com/a/kloppenheim_06_puresky). CC0 1.0.
           TXT
           find stage -type f | sort
           (cd stage && zip -q -r -9 ../game-models.zip models)
@@ -75,5 +80,5 @@ jobs:
       - name: Publish the game-models release
         run: |
           gh release view game-models --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create game-models --repo "$GITHUB_REPOSITORY" \
-            --title "game-models" --notes "The few model files the Godot game needs (Rocketbox pilot and crew avatars, MIT; Quaternius UAL 1 and 2, CC0). Made by the Stage game models workflow; fetched by game/fetch_models.sh."
+            --title "game-models" --notes "The few model files the Godot game needs (Rocketbox pilot and crew avatars, MIT; Quaternius UAL 1 and 2, CC0; a Poly Haven dawn sky, CC0). Made by the Stage game models workflow; fetched by game/fetch_models.sh."
           gh release upload game-models game-models.zip --repo "$GITHUB_REPOSITORY" --clobber
