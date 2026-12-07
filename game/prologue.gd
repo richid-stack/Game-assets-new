@@ -34,6 +34,7 @@ const GATE_Z := 100.0
 const BASE_GROUP := Vector3(-10.5, 0.0, 9.0)
 
 var bot_on := false
+var film := false                     # --film: a slower, looking-around bot for recording a video (the game quits at the end)
 var shot_name := ""
 var state := "walk"                   # walk | ride | arm | board | done
 var player: CharacterBody3D
@@ -77,6 +78,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--bot":
 			bot_on = true
+		elif a == "--film":
+			film = true
 		elif a.begins_with("--shot="):
 			shot_name = a.substr(7)
 	_build_environment()
@@ -94,6 +97,10 @@ func _ready() -> void:
 	_build_audio()
 	if shot_name != "":
 		_setup_shot(shot_name)
+	elif film:
+		player.bot_active = true
+		_hint.visible = false
+		_start_intro()
 	elif bot_on:
 		player.bot_active = true
 	else:
@@ -364,7 +371,7 @@ func _build_vehicle() -> void:
 	tc.bottom_radius = TABLE_R + 0.6
 	tc.height = TABLE_H
 	tm.mesh = tc
-	tm.material_override = Kit.pbr("concrete_floor_02", 0.3, Color(0.92, 0.90, 0.86))
+	tm.material_override = Kit.pbr("concrete_floor_worn_001", 0.2, Color(0.84, 0.82, 0.78))
 	tm.position.y = TABLE_H * 0.5
 	table.add_child(tm)
 	var tcs := CollisionShape3D.new()
@@ -641,8 +648,15 @@ func _build_lift() -> void:
 
 
 func _gate(local_pos: Vector3, along_z: bool) -> StaticBody3D:
-	var size := Vector3(0.08, 1.15, 3.0) if along_z else Vector3(3.6, 1.15, 0.08)
-	var g := Kit.solid(_car, size, local_pos + Vector3(0, 0.6, 0), Kit.flat(Color(0.88, 0.70, 0.12), 0.5, 0.2))
+	var size := Vector3(0.08, 1.2, 3.0) if along_z else Vector3(3.6, 1.2, 0.08)
+	var g := Kit.wall(_car, size, local_pos + Vector3(0, 0.6, 0))
+	var bar := Kit.flat(Color(0.88, 0.70, 0.12), 0.5, 0.2)
+	for h in [0.45, 0.85, 1.2]:
+		var rail := Kit.box(g, Vector3(0.05, 0.05, 3.0) if along_z else Vector3(3.6, 0.05, 0.05), Vector3(0, h - 0.6, 0), bar)
+		rail.name = "Rail"
+	for k in [-1.0, 0.0, 1.0]:
+		var post_pos := Vector3(0, 0, k * 1.5) if along_z else Vector3(k * 1.75, 0, 0)
+		Kit.box(g, Vector3(0.07, 1.2, 0.07), post_pos, bar)
 	return g
 
 
@@ -859,19 +873,20 @@ func _build_hud() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_fade)
 
-	_card_title = _label(root, "", 44, Color(1.0, 0.95, 0.85))
-	_card_body = _label(root, "", 20, Color(0.86, 0.9, 0.95))
+	var card := VBoxContainer.new()
+	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_theme_constant_override("separation", 34)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(card)
+	_card_title = _label(card, "", 44, Color(1.0, 0.95, 0.85))
+	_card_body = _label(card, "", 20, Color(0.86, 0.9, 0.95))
 	for l in [_card_title, _card_body]:
-		l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.offset_left = 160.0
-		l.offset_right = -160.0
+		l.custom_minimum_size = Vector2(1000.0, 0.0)
+		l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		l.modulate.a = 0.0
-	_card_title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_card_title.offset_bottom = -400.0
-	_card_body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_card_body.offset_top = 350.0
 
 
 func _label(parent: Control, text: String, size: int, col: Color) -> Label:
@@ -987,7 +1002,7 @@ func _can_board() -> bool:
 	if state != "arm":
 		return false
 	var p := player.global_position
-	return p.y > TOP_Y - 1.0 and p.x < -HULL_R - 4.6 and absf(p.z) < 1.4
+	return p.y > TOP_Y - 1.0 and p.x > -HULL_R - 3.6 and absf(p.z) < 1.4      # inside the white room, at the hatch
 
 
 func _interact() -> void:
@@ -1000,6 +1015,7 @@ func _interact() -> void:
 func _start_ride() -> void:
 	state = "ride"
 	_ride_t = 0.0
+	_prompt.text = ""
 	_lines.clear()                     # anything still queued is about the walk, not the ride
 	_line_left = minf(_line_left, 0.6)
 	# step in, and take the crew with you
@@ -1052,9 +1068,9 @@ func _tick_ride(delta: float) -> void:
 
 func _tick_arm(delta: float) -> void:
 	var p := player.global_position
-	if p.x > CAR_X + 3.0 and _once("park"):
+	if p.x > -10.0 and _once("park"):
 		_say("PARK", "Watch your head. Hatch is nine steps and the last one is low.", 4.5)
-	if p.x < -HULL_R - 9.0 and _once("sky"):
+	if p.x > -14.0 and _once("sky"):
 		_log("VOSS  T−02:21", "Level nine. One more look at the sky. It is the right colour for it.", 8.0)
 	if _can_board():
 		_prompt.text = "[E]   Board MERIDIAN"
@@ -1095,6 +1111,10 @@ func _finish() -> void:
 		print("[bot] prologue done")
 	if audio:
 		audio.stop_all()
+	if film:
+		print("[film] done t=%.1f" % _t)
+		get_tree().quit()
+		return
 	finished.emit()
 
 
@@ -1159,7 +1179,9 @@ func _physics_process(delta: float) -> void:
 			_tick_arm(delta)
 		"board":
 			_tick_board(delta)
-	if bot_on and shot_name == "":
+	if film and shot_name == "":
+		_film(delta)
+	elif bot_on and shot_name == "":
 		_bot(delta)
 
 
@@ -1187,7 +1209,7 @@ func _bot(delta: float) -> void:
 		"ride":
 			player.bot_move = Vector2.ZERO
 		"arm":
-			var tgt2 := Vector3(-HULL_R - 5.4, TOP_Y, 0.0)
+			var tgt2 := Vector3(-HULL_R - 2.2, TOP_Y, 0.0)
 			_bot_steer(tgt2)
 			if _can_board():
 				player.bot_move = Vector2.ZERO
@@ -1201,6 +1223,118 @@ func _bot_steer(tgt: Vector3) -> void:
 	var d := tgt - p
 	player.rotation.y = atan2(-d.x, -d.z)
 	player.bot_move = Vector2(0, 1)
+
+
+# --- the filming bot -----------------------------------------------------------------------------------------------
+# Walks at a normal pace, looks at the people and the ship, and waits for what is being said. For recording a video.
+
+var _film_step := 0
+var _film_wait := 0.0
+var _film_clock := 0.0
+
+
+var _film_last := ""
+
+
+func _film(delta: float) -> void:
+	_film_clock += delta
+	var tag := "%s/%d" % [state, _film_step]
+	if tag != _film_last:
+		_film_last = tag
+		print("[film] t=%.1f %s at %s" % [_t, tag, player.global_position.snapped(Vector3(0.1, 0.1, 0.1))])
+	var p := player.global_position
+	player.bot_sprint = false
+	if _intro_t >= 0.0:
+		player.bot_move = Vector2.ZERO
+		return
+	var go := Vector3.INF
+	var gaze := p + Vector3(0, 1.6, 0) - player.global_transform.basis.z * 10.0
+	match state:
+		"walk":
+			var talking := not _lines.is_empty() or _line_left > 0.0
+			match _film_step:
+				0:
+					go = Vector3(0, 0, 112)
+					gaze = Vector3(0, 38, 0)
+					if _dist2(p, VAN_POS) < 34.0 and p.z > VAN_POS.z - 6.0:
+						gaze = (_crew["ABARA"] as Node3D).global_position + Vector3(0, 1.5, 0)
+					elif _dist2(p, Vector3(-6.0, 0, GATE_Z - 5.0)) < 26.0:
+						gaze = (_crew["MENDES"] as Node3D).global_position + Vector3(0, 1.5, 0)
+					if _dist2(p, go) < 2.0:
+						_film_step = 1
+				1:
+					go = Vector3(-8, 0, 40)
+					gaze = Vector3(-3.0, 18.0, 3.0)
+					if _dist2(p, go) < 2.0:
+						_film_step = 2
+				2:
+					go = Vector3(-13, 0, 17)
+					gaze = (_crew["NAIR"] as Node3D).global_position + Vector3(0, 1.5, 0)
+					if _dist2(p, go) < 1.5:
+						_film_step = 3
+						_film_wait = 0.0
+				3:
+					# stand with the crew while the ship is named, then look at the hull and the painter
+					_film_wait += delta
+					var who: String = ["NAIR", "LINDQVIST", "NAIR", "LINDQVIST", "NAIR"][clampi(int(_film_wait / 4.0), 0, 4)]
+					gaze = (_crew[who] as Node3D).global_position + Vector3(0, 1.5, 0)
+					if _film_wait > 18.0:
+						gaze = Vector3(-3.1, 26.0, 3.1)
+					if _beats.has("stencil_go") and not talking and _film_wait > 20.0:
+						_film_step = 4
+				4:
+					go = Vector3(CAR_X, 0, 3.2)
+					gaze = (_crew["LINDQVIST"] as Node3D).global_position + Vector3(0, 1.5, 0)
+					if _dist2(p, go) < 0.7:
+						_film_step = 5
+						_film_wait = 0.0
+				5:
+					_film_wait += delta
+					gaze = _car.global_position + Vector3(-1.0, 1.5, -0.8)
+					if _film_wait > 3.0 and not talking and _can_ride():
+						_interact()
+		"ride":
+			var u := clampf(_ride_t / RIDE_SECS, 0.0, 1.0)
+			if _ride_t < 4.0:
+				gaze = (_crew["MENDES"] as Node3D).global_position + Vector3(0, 1.5, 0)
+			elif u < 0.85:
+				gaze = Vector3(-3.1, _car.position.y + 1.0 - 8.0 * (1.0 - u), 3.1)
+			else:
+				gaze = Vector3(-HULL_R - 2.0, TOP_Y + 2.0, 0.0)
+		"arm":
+			go = Vector3(-HULL_R - 2.2, TOP_Y, 0.0)
+			gaze = Vector3(-HULL_R, TOP_Y + 1.3, 0.0)
+			if p.x > -14.5 and p.x < -11.5:
+				gaze = Vector3(-60.0, TOP_Y + 3.0, 60.0)       # the sky, once
+			if _can_board():
+				go = Vector3.INF
+				_film_wait += delta
+				gaze = (_crew["PARK"] as Node3D).global_position + Vector3(0, 1.5, 0) if _film_wait < 3.0 else Vector3(-HULL_R, TOP_Y + 1.2, 0.0)
+				if _film_wait > 6.0:
+					_interact()
+		_:
+			pass
+
+	# movement follows the waypoint, the camera follows the gaze (strafing as a person would)
+	var yaw := player.rotation.y
+	var move := Vector2.ZERO
+	var yaw_goal := yaw
+	var gd := gaze - (p + Vector3(0, 1.65, 0))
+	var yg := atan2(-gd.x, -gd.z)
+	if go != Vector3.INF:
+		var d := go - p
+		d.y = 0.0
+		if d.length() > 0.05:
+			var yd := atan2(-d.x, -d.z)
+			yaw_goal = yd + clampf(angle_difference(yd, yg), -1.0, 1.0)
+			var dl := player.transform.basis.inverse() * d.normalized()
+			move = Vector2(dl.x, -dl.z)
+	else:
+		yaw_goal = yg
+	player.bot_move = move
+	player.rotation.y = lerp_angle(yaw, yaw_goal, 1.0 - exp(-delta * 2.2))
+	var pitch_goal := clampf(atan2(gd.y, Vector2(gd.x, gd.z).length()), -0.9, 1.0)
+	player.look_pitch(lerpf(player.aim_pitch(), pitch_goal, 1.0 - exp(-delta * 2.2)))
 
 
 # --- screenshots -----------------------------------------------------------------------------------------------
