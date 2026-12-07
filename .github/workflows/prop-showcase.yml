@@ -1,0 +1,61 @@
+name: Prop showcase in Godot (software Vulkan)
+
+# Takes the newest game-N.zip of optimised scans from the private release, drops the props into a small Godot project,
+# renders them under the game's sunset lighting and uploads screenshots + a report to the private release.
+on:
+  workflow_dispatch:
+    inputs:
+      godot_version:
+        required: false
+        default: "4.7.1-stable"
+      max_props:
+        required: false
+        default: "48"
+
+permissions:
+  contents: read
+
+env:
+  PRIVATE_REPO: richid-stack/Game-Asset
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+      GODOT_TAG: ${{ inputs.godot_version }}
+      MAX_PROPS: ${{ inputs.max_props }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot, software Vulkan
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri libglu1-mesa libvulkan1 vulkan-tools libxi6 libxcursor1 libxrandr2 libxinerama1 libasound2t64 || true
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
+          curl -fL --retry 3 -o godot.zip "$base/Godot_v${GODOT_TAG}_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_TAG}_linux.x86_64" /usr/local/bin/godot
+      - name: Fetch the optimised scans
+        run: |
+          T=pipeline-scans-private
+          name=$(gh api repos/$PRIVATE_REPO/releases/tags/$T --jq '[.assets[]|select(.name|test("^game-[0-9]+\\.zip$"))]|sort_by(.updated_at)|last|.name')
+          echo "using $name"
+          gh release download $T -R $PRIVATE_REPO -p "$name" -D dl && unzip -qo dl/"$name" -d dl/x
+          mkdir -p tools/godot/propshow/props
+          ls dl/x/game/*.glb | head -n "$MAX_PROPS" | xargs -I{} cp {} tools/godot/propshow/props/
+          ls tools/godot/propshow/props | wc -l
+      - name: Import
+        run: godot --headless --path tools/godot/propshow --import 2>&1 | tail -5 || true
+      - name: Render
+        run: |
+          mkdir -p shots
+          VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json timeout 3000 xvfb-run -a -s "-screen 0 1600x900x24" \
+            godot --path tools/godot/propshow --rendering-driver vulkan --rendering-method forward_plus -- --shots="$PWD/shots" 2>&1 | tee godot.log | tail -15 || true
+          ls -la shots
+      - name: Upload to the private release
+        run: |
+          n=$GITHUB_RUN_NUMBER; T=pipeline-scans-private
+          for f in shots/*; do cp "$f" "showcase-$n-$(basename $f)"; gh release upload $T -R $PRIVATE_REPO "showcase-$n-$(basename $f)" --clobber; done
+          cp godot.log showcase-$n-godot.log; gh release upload $T -R $PRIVATE_REPO showcase-$n-godot.log --clobber
