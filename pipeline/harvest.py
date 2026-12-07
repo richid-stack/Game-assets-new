@@ -18,12 +18,27 @@ def http_json(url, headers=None, tries=3):
     print("http fail", url[:90], err, file=sys.stderr)
     return None
 
-def http_bytes(url, maxmb=25):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    r = urllib.request.urlopen(req, timeout=60)
-    data = r.read(maxmb * 1024 * 1024 + 1)
-    if len(data) > maxmb * 1024 * 1024: raise ValueError("too big")
-    return data
+def http_bytes(url, maxmb=25, tries=4):
+    """Download with retries; honours Retry-After on 429/503 (Wikimedia and others rate-limit bursts)."""
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "image/*"})
+            r = urllib.request.urlopen(req, timeout=60)
+            data = r.read(maxmb * 1024 * 1024 + 1)
+            if len(data) > maxmb * 1024 * 1024: raise ValueError("too big")
+            return data
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code in (429, 503, 502, 504):
+                try: wait = int(e.headers.get("Retry-After", 5 * (i + 1)))
+                except ValueError: wait = 5 * (i + 1)
+                time.sleep(min(wait, 60))
+            elif e.code in (403, 404, 410): break
+            else: time.sleep(2 * (i + 1))
+        except Exception as e:
+            last = e; time.sleep(2 * (i + 1))
+    raise last
 
 def strip_html(s): return re.sub(r"<[^>]+>", "", s or "").strip()[:100] or "unknown"
 
@@ -100,6 +115,7 @@ def main():
     ap.add_argument("--min-side", type=int, default=900)
     ap.add_argument("--min-sharp", type=float, default=40.0)
     ap.add_argument("--max-side", type=int, default=2400)
+    ap.add_argument("--buckets", default="public", help="licence buckets to keep: public (public repo), public,private (private repo only)")
     a = ap.parse_args()
     from PIL import Image
     qs = json.load(open(a.queries))
@@ -124,12 +140,13 @@ def main():
                     if not c.get("url") or c["url"] in seen_url: continue
                     seen_url.add(c["url"])
                     b = M.bucket(c["licence"]); stats["licence_bucket"][b] = stats["licence_bucket"].get(b, 0) + 1
-                    if b != "public": rej(f"licence:{b}"); continue
+                    if b not in a.buckets.split(","): rej(f"licence:{b}"); continue
                     if min(c.get("w") or 99999, c.get("h") or 99999) < a.min_side: rej("too-small"); continue
                     try:
                         data = http_bytes(c["url"]); img = Image.open(io.BytesIO(data)); img.load()
                     except Exception as e:
-                        rej("download"); continue
+                        code = getattr(e, "code", None)
+                        rej(f"download:{code or type(e).__name__}"); continue
                     if min(img.size) < a.min_side: rej("too-small"); continue
                     if sharpness(img) < a.min_sharp: rej("blurry"); continue
                     h = dhash(img)
@@ -143,10 +160,11 @@ def main():
                     items.append({"id": iid, "kind": "photo", "source": c["source"], "source_url": c["page"] or c["url"], "licence": c["licence"],
                                   "author": c["author"], "title": c["title"][:120], "category": cat, "query": q,
                                   "file": f"photos/{cat}/{iid}.jpg", "width": img.size[0], "height": img.size[1]})
-                    got += 1; taken += 1; time.sleep(0.3)
+                    got += 1; taken += 1; time.sleep(0.8)
         print(cat, got, file=sys.stderr)
     json.dump(items, open(f"{a.out}/manifest.json", "w"), indent=1)
     open(f"{a.out}/CREDITS_public.md", "w").write(M.credits_md(items))
+    open(f"{a.out}/CREDITS_private_only.md", "w").write(M.credits_md(items, include=("private",)))
     # contact sheets so photos can be judged without downloading
     os.makedirs(f"{a.out}/sheets", exist_ok=True)
     for cat in cats:
