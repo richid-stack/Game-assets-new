@@ -4,7 +4,7 @@ step is logged so one queue always yields a diagnosis. Inputs: latest public 'pi
 (licence-checked) plus anything in INPUT_URLS. Output: /kaggle/working/meshes/<model>/<id>.glb + sheet + report.json
 """
 import os, sys, json, time, glob, io, zipfile, subprocess, traceback, urllib.request
-OUT = os.environ.get("IMG2_OUT", "/kaggle/working"); LIMIT = int(os.environ.get("IMG2_LIMIT", "10"))
+OUT = os.environ.get("IMG2_OUT", "/kaggle/working"); LIMIT = int(os.environ.get("IMG2_LIMIT", "30"))
 MODELS = os.environ.get("IMG2_MODELS", "triposr,triposg").split(",")
 REPO = os.environ.get("IMG2_REPO", "richid-stack/Game-assets-new"); DRY = os.environ.get("KAGGLE_DRY_RUN") == "1"
 REPORT = {"started": time.strftime("%F %T"), "models": {}, "inputs": 0}
