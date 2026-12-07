@@ -23,6 +23,11 @@ on:
         description: "Give up waiting after this many minutes"
         required: false
         default: "120"
+      skip_preflight:
+        description: "Skip the CPU dry run before queueing on Kaggle (only for scripts that cannot start without a GPU)"
+        required: false
+        default: false
+        type: boolean
       mode:
         description: "run = start a new GPU run and wait. collect = do NOT start anything, just wait for the run already on Kaggle and download it (use this after a wait timed out)."
         required: false
@@ -67,6 +72,22 @@ jobs:
       # The current kaggle package crashes on start without 'six', so install it explicitly.
       - name: Install Kaggle CLI
         run: pip install -q kaggle six
+
+      # Kaggle queues can take hours; a typo or a bad import must not cost a queue wait. Run the script once on this
+      # runner (CPU, same Python, files laid out like Kaggle's /kaggle/src/script.py) and stop here if it crashes.
+      # The script sees KAGGLE_DRY_RUN=1 and may shorten its work; it must not need a GPU to get past start-up.
+      - name: Preflight (dry run on the runner before the Kaggle queue)
+        if: ${{ inputs.mode != 'collect' && inputs.skip_preflight != true }}
+        run: |
+          set -e
+          code=$(python3 -c "import json; m=json.load(open('$DIR/kernel-metadata.json')); print(m['code_file'] if m.get('kernel_type')=='script' else '')")
+          if [ -z "$code" ]; then echo "Notebook kernel: only checking that it is valid JSON"; python3 -c "import json; json.load(open('$DIR/'+__import__('json').load(open('$DIR/kernel-metadata.json'))['code_file']))"; exit 0; fi
+          sudo mkdir -p /kaggle/working /kaggle/input /kaggle/src
+          sudo chown -R "$USER" /kaggle
+          cp "$DIR/$code" /kaggle/src/script.py
+          python3 -m py_compile /kaggle/src/script.py
+          cd /kaggle/src
+          KAGGLE_DRY_RUN=1 timeout 900 python3 script.py 2>&1 | tail -40
 
       - name: Find the Kaggle notebook (and start the GPU run unless mode is collect)
         run: |
