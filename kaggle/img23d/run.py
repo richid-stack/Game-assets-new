@@ -30,16 +30,33 @@ def fetch_inputs():
             if 0.6 < w / h < 1.8: ok.append(f)
         except Exception: pass
     return ok[:LIMIT]
+
+def install_shims():
+    """Kaggle runs Python 3.13 where torchmcubes and diso (compiled CUDA helpers) do not build. Both only do marching cubes,
+    so provide drop-in replacements built on scikit-image (CPU, slower but fine for a few hundred meshes)."""
+    import types, numpy as np, torch
+    from skimage import measure
+    def _mc(vol, thresh=0.0):
+        v = vol.detach().float().cpu().numpy(); v = np.nan_to_num(v, nan=float(np.nanmax(v)) if np.isfinite(v).any() else 1.0)
+        lo, hi = float(v.min()), float(v.max()); t = min(max(thresh, lo + 1e-6), hi - 1e-6)
+        verts, faces, _, _ = measure.marching_cubes(v, level=t)
+        return torch.from_numpy(verts.copy()).float(), torch.from_numpy(faces.astype("int64").copy())
+    tm = types.ModuleType("torchmcubes"); tm.marching_cubes = _mc; sys.modules["torchmcubes"] = tm
+    class DiffDMC:
+        def __init__(self, dtype=None): pass
+        def to(self, *a, **k): return self
+        def __call__(self, sdf, deform=None, return_quads=False, normalize=False):
+            v, f = _mc(sdf, 0.0); return v.to(sdf.device), f.to(sdf.device)
+    dm = types.ModuleType("diso"); dm.DiffDMC = DiffDMC; sys.modules["diso"] = dm
 def cutout(path):
     from rembg import remove
     from PIL import Image
     im = remove(Image.open(path).convert("RGB")); bg = Image.new("RGBA", im.size, (127, 127, 127, 255)); bg.alpha_composite(im)
     return im, bg.convert("RGB")
 def run_triposr(files):
-    sh("pip install -q rembg onnxruntime-gpu omegaconf einops transformers trimesh xatlas 2>&1 | tail -2")
+    sh("pip install -q rembg onnxruntime-gpu omegaconf einops transformers trimesh xatlas typeguard opencv-python-headless imageio scipy scikit-image 2>&1 | tail -2")
     if not os.path.isdir("/kaggle/TripoSR"): sh("git clone -q https://github.com/VAST-AI-Research/TripoSR /kaggle/TripoSR")
-    r = sh("pip install -q git+https://github.com/tatsy/torchmcubes.git 2>&1 | tail -3"); print(r.stdout, r.stderr)
-    sys.path.insert(0, "/kaggle/TripoSR"); import torch
+    install_shims(); sys.path.insert(0, "/kaggle/TripoSR"); import torch
     from tsr.system import TSR
     m = TSR.from_pretrained("stabilityai/TripoSR", config_name="config.yaml", weight_name="model.ckpt").to("cuda"); m.renderer.set_chunk_size(8192)
     od = f"{OUT}/meshes/triposr"; os.makedirs(od, exist_ok=True); done = 0
@@ -56,9 +73,9 @@ def run_triposr(files):
         except Exception as e: print("triposr fail", iid, e); REPORT["models"].setdefault("triposr", {}).setdefault("fails", []).append(f"{iid}: {e}")
     return done
 def run_triposg(files):
-    sh("pip install -q diffusers transformers accelerate rembg onnxruntime-gpu trimesh pymeshlab scikit-image einops omegaconf peft jaxtyping 2>&1 | tail -2")
+    sh("pip install -q diffusers transformers accelerate rembg onnxruntime-gpu trimesh pymeshlab scikit-image einops omegaconf peft jaxtyping typeguard opencv-python-headless imageio scipy 2>&1 | tail -2")
     if not os.path.isdir("/kaggle/TripoSG"): sh("git clone -q https://github.com/VAST-AI-Research/TripoSG /kaggle/TripoSG")
-    sys.path.insert(0, "/kaggle/TripoSG"); import torch
+    install_shims(); sys.path.insert(0, "/kaggle/TripoSG"); import torch
     from huggingface_hub import snapshot_download
     w = snapshot_download("VAST-AI/TripoSG", local_dir="/kaggle/triposg_w")
     from triposg.pipelines.pipeline_triposg import TripoSGPipeline
