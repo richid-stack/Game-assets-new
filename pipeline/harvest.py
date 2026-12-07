@@ -115,6 +115,7 @@ def main():
     ap.add_argument("--min-side", type=int, default=900)
     ap.add_argument("--min-sharp", type=float, default=40.0)
     ap.add_argument("--max-side", type=int, default=2400)
+    ap.add_argument("--max-minutes", type=float, default=150, help="stop harvesting after this long and still write results")
     ap.add_argument("--buckets", default="public", help="licence buckets to keep: public (public repo), public,private (private repo only)")
     a = ap.parse_args()
     from PIL import Image
@@ -124,19 +125,21 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     items, seen_url, hashes, stats = [], set(), [], {"rejected": {}, "licence_bucket": {}}
     def rej(why): stats["rejected"][why] = stats["rejected"].get(why, 0) + 1
+    t0 = time.time(); late = lambda: (time.time() - t0) / 60 > a.max_minutes
     for cat in cats:
+        if late(): print("time limit reached, stopping", file=sys.stderr); break
         os.makedirs(f"{a.out}/photos/{cat}", exist_ok=True)
         got = 0
         for q in qs.get(cat, []):
             for sname in srcs:
-                if got >= a.per_category: break
+                if got >= a.per_category or late(): break
                 try:
                     cands = list(SOURCES[sname](q, a.per_query * 3))
                 except Exception as e:
                     print("source error", sname, e, file=sys.stderr); continue
                 taken = 0
                 for c in cands:
-                    if got >= a.per_category or taken >= a.per_query: break
+                    if got >= a.per_category or taken >= a.per_query or late(): break
                     if not c.get("url") or c["url"] in seen_url: continue
                     seen_url.add(c["url"])
                     b = M.bucket(c["licence"]); stats["licence_bucket"][b] = stats["licence_bucket"].get(b, 0) + 1
