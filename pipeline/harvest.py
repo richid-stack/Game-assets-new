@@ -3,6 +3,7 @@ Sources: Wikimedia Commons, Openverse (no key); Pexels, Pixabay, Unsplash (free 
 Writes out/photos/<category>/<id>.jpg, out/manifest.json, out/CREDITS_public.md, out/harvest_report.md, out/sheets/<category>.jpg.
 Only items whose licence maps to the 'public' bucket are kept. Share-alike and unknown are counted but not downloaded."""
 import argparse, json, os, re, sys, time, urllib.parse, urllib.request, io
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import manifest as M
 
@@ -138,15 +139,23 @@ def main():
                 except Exception as e:
                     print("source error", sname, e, file=sys.stderr); continue
                 taken = 0
+                pre = []
                 for c in cands:
-                    if got >= a.per_category or taken >= a.per_query or late(): break
                     if not c.get("url") or c["url"] in seen_url: continue
                     seen_url.add(c["url"])
                     b = M.bucket(c["licence"]); stats["licence_bucket"][b] = stats["licence_bucket"].get(b, 0) + 1
                     if b not in a.buckets.split(","): rej(f"licence:{b}"); continue
                     if min(c.get("w") or 99999, c.get("h") or 99999) < a.min_side: rej("too-small"); continue
+                    pre.append(c)
+                def fetch(c):
+                    try: return c, http_bytes(c["url"]), None
+                    except Exception as e: return c, None, e
+                with ThreadPoolExecutor(max_workers=4) as ex: fetched = list(ex.map(fetch, pre))
+                for c, data, err in fetched:
+                    if got >= a.per_category or taken >= a.per_query or late(): break
                     try:
-                        data = http_bytes(c["url"]); img = Image.open(io.BytesIO(data)); img.load()
+                        if err: raise err
+                        img = Image.open(io.BytesIO(data)); img.load()
                     except Exception as e:
                         code = getattr(e, "code", None)
                         rej(f"download:{code or type(e).__name__}"); continue
@@ -163,7 +172,7 @@ def main():
                     items.append({"id": iid, "kind": "photo", "source": c["source"], "source_url": c["page"] or c["url"], "licence": c["licence"],
                                   "author": c["author"], "title": c["title"][:120], "category": cat, "query": q,
                                   "file": f"photos/{cat}/{iid}.jpg", "width": img.size[0], "height": img.size[1]})
-                    got += 1; taken += 1; time.sleep(0.8)
+                    got += 1; taken += 1; time.sleep(0.1)
         print(cat, got, file=sys.stderr)
     json.dump(items, open(f"{a.out}/manifest.json", "w"), indent=1)
     open(f"{a.out}/CREDITS_public.md", "w").write(M.credits_md(items))

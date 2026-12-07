@@ -40,6 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 200
     env:
+      CATEGORIES: ${{ inputs.categories }}
+      PER_CATEGORY: ${{ inputs.per_category }}
       PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
       PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
       UNSPLASH_KEY: ${{ secrets.UNSPLASH_KEY }}
@@ -47,13 +49,13 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install -q pillow numpy
       - run: |
-          python -u pipeline/harvest.py --max-minutes 150 --out out --buckets public,private --categories "${{ inputs.categories }}" \
-            --per-category "${{ inputs.per_category }}"
+          python -u pipeline/harvest.py --max-minutes 150 --out out --buckets public,private --categories "$CATEGORIES" \
+            --per-category "$PER_CATEGORY"
       - name: Publish to the private repo release
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: |
-          n=${{ github.run_number }}; T=pipeline-harvest-private
+          n=$GITHUB_RUN_NUMBER; T=pipeline-harvest-private
           gh release view $T -R $PRIVATE_REPO >/dev/null 2>&1 || gh release create $T -R $PRIVATE_REPO --title $T --notes "Private harvest batches"
           (cd out && zip -qr ../private-$n-photos.zip photos)
           cp out/manifest.json private-$n-manifest.json; cp out/harvest_report.md private-$n-report.md
@@ -67,17 +69,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
+      CATEGORIES: ${{ inputs.categories }}
+      PER_SOURCE: ${{ inputs.per_source }}
       SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - run: |
           python -u pipeline/scans.py --out out --sources polyhaven,sketchfab --buckets public,private \
-            --categories "${{ inputs.categories }}" --per-source "${{ inputs.per_source }}"
+            --categories "$CATEGORIES" --per-source "$PER_SOURCE"
       - name: Publish to the private repo release
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: |
-          n=${{ github.run_number }}; T=pipeline-scans-private
+          n=$GITHUB_RUN_NUMBER; T=pipeline-scans-private
           gh release view $T -R $PRIVATE_REPO >/dev/null 2>&1 || gh release create $T -R $PRIVATE_REPO --title $T --notes "Private scan batches"
           for s in polyhaven sketchfab; do
             if [ -d out/models/$s ]; then (cd out && zip -qr ../pub-$n-$s.zip models/$s) && gh release upload $T -R $PRIVATE_REPO pub-$n-$s.zip --clobber; fi

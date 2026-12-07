@@ -1,0 +1,71 @@
+name: Clean and check scanned models (Blender headless)
+
+# Downloads the scan zips from the PRIVATE repo's release (needs PRIVATE_REPO_TOKEN), imports each model in Blender,
+# measures it, re-centres it, renders a thumbnail and exports a clean GLB. Results go back to the private release.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        required: false
+        default: "pipeline-scans-private"
+
+permissions:
+  contents: read
+
+env:
+  PRIVATE_REPO: richid-stack/Game-Asset
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download scan zips from the private release
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          mkdir -p scans && cd scans
+          gh release download "$RELEASE" -R $PRIVATE_REPO -p '*-polyhaven.zip' -p '*-sketchfab.zip' || true
+          for z in *.zip; do [ -f "$z" ] && unzip -qo "$z" -d . ; done
+          # Sketchfab downloads are zips inside the zip: unpack each next to itself
+          for z in $(find models/sketchfab -name model.zip 2>/dev/null); do d=$(dirname $z); unzip -qo $z -d $d && rm $z; done
+          du -sh . ; find . -name '*.gltf' -o -name '*.glb' | wc -l
+      - name: Install Blender
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxrender1 libxxf86vm1 libxfixes3
+          dir=$(curl -fsSL https://download.blender.org/release/ | grep -o 'Blender[0-9]\+\.[0-9]\+' | sort -uV | tail -1)
+          file=$(curl -fsSL "https://download.blender.org/release/$dir/" | grep -o "blender-[0-9.]*-linux-x64.tar.xz" | sort -uV | tail -1)
+          curl -fL --retry 3 -o blender.tar.xz "https://download.blender.org/release/$dir/$file"
+          mkdir dist && tar -xf blender.tar.xz -C dist --strip-components=1
+      - name: Process
+        run: |
+          mkdir -p out
+          ./dist/blender -b -noaudio -P tools/blender/process_scans.py -- scans/models out 2>&1 | grep -E "DONE|TOTAL|Error|Traceback" | tail -200
+      - name: Contact sheet
+        run: |
+          pip install -q pillow
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image, ImageDraw
+          fs = sorted(glob.glob("out/thumbs/*.png"))
+          for k in range(0, len(fs), 20):
+              part = fs[k:k + 20]; W = 5; H = (len(part) + W - 1) // W
+              sh = Image.new("RGB", (W * 256, H * 276), (60, 60, 60)); d = ImageDraw.Draw(sh)
+              for i, f in enumerate(part):
+                  im = Image.open(f).convert("RGB").resize((256, 256)); x, y = (i % W) * 256, (i // W) * 276
+                  sh.paste(im, (x, y)); d.text((x + 4, y + 258), os.path.basename(f)[:40], fill=(255, 255, 255))
+              sh.save(f"out/sheet-{k // 20 + 1}.jpg", quality=85)
+          PY
+      - name: Publish to the private release
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          n=$GITHUB_RUN_NUMBER; T=pipeline-scans-private
+          (cd out && zip -qr ../clean-$n.zip clean) || true
+          cp out/scan_stats.json clean-$n-stats.json
+          gh release upload $T -R $PRIVATE_REPO clean-$n.zip clean-$n-stats.json --clobber
+          for f in out/sheet-*.jpg; do [ -f "$f" ] && cp "$f" "clean-$n-$(basename $f)" && gh release upload $T -R $PRIVATE_REPO "clean-$n-$(basename $f)" --clobber; done
