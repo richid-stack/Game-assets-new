@@ -1,0 +1,56 @@
+name: Optimise scanned models for the game (Blender headless)
+
+# Takes the newest clean-N.zip from the private release, decimates heavy meshes, shrinks textures, flags scale outliers,
+# and uploads game-N.zip back to the private release.
+on:
+  workflow_dispatch:
+    inputs:
+      max_polys:
+        required: false
+        default: "40000"
+      max_tex:
+        required: false
+        default: "2048"
+
+permissions:
+  contents: read
+
+env:
+  PRIVATE_REPO: richid-stack/Game-Asset
+
+jobs:
+  optimise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      MAX_POLYS: ${{ inputs.max_polys }}
+      MAX_TEX: ${{ inputs.max_tex }}
+      GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the newest clean zip
+        run: |
+          T=pipeline-scans-private
+          name=$(gh api repos/$PRIVATE_REPO/releases/tags/$T --jq '[.assets[]|select(.name|test("^clean-[0-9]+\\.zip$"))]|sort_by(.updated_at)|last|.name')
+          echo "using $name"
+          gh release download $T -R $PRIVATE_REPO -p "$name" -D in && (cd in && unzip -qo "$name")
+          ls in/clean | wc -l
+      - name: Install Blender
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxrender1 libxxf86vm1 libxfixes3
+          dir=$(curl -fsSL https://download.blender.org/release/ | grep -o 'Blender[0-9]\+\.[0-9]\+' | sort -uV | tail -1)
+          file=$(curl -fsSL "https://download.blender.org/release/$dir/" | grep -o "blender-[0-9.]*-linux-x64.tar.xz" | sort -uV | tail -1)
+          curl -fL --retry 3 -o blender.tar.xz "https://download.blender.org/release/$dir/$file"
+          mkdir dist && tar -xf blender.tar.xz -C dist --strip-components=1
+      - name: Optimise
+        run: |
+          mkdir -p out
+          ./dist/blender -b -noaudio -P tools/blender/optimize_scans.py -- in/clean out "$MAX_POLYS" "$MAX_TEX" 2>&1 | grep -E "DONE|TOTAL|Error|Traceback" | tail -40
+      - name: Publish to the private release
+        run: |
+          n=$GITHUB_RUN_NUMBER; T=pipeline-scans-private
+          (cd out && zip -qr ../game-$n.zip game)
+          cp out/optimize_stats.json game-$n-stats.json
+          gh release upload $T -R $PRIVATE_REPO game-$n.zip game-$n-stats.json --clobber
