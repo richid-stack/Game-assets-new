@@ -42,6 +42,20 @@ static func flat(col: Color, rough := 0.7, metallic := 0.0) -> StandardMaterial3
 	return m
 
 
+## The vehicle's painted skin (hull.gdshader): welded panels, weather streaks, soot, or sprayed foam.
+static func hull(paint: Color, panel_h := 3.0, panel_w := 3.0, seams := 1.0, grime := 0.6, foam := 0.0, rough := 0.42) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://hull.gdshader")
+	m.set_shader_parameter("paint", Vector3(paint.r, paint.g, paint.b))
+	m.set_shader_parameter("panel_h", panel_h)
+	m.set_shader_parameter("panel_w", panel_w)
+	m.set_shader_parameter("seams", seams)
+	m.set_shader_parameter("grime", grime)
+	m.set_shader_parameter("foam", foam)
+	m.set_shader_parameter("base_roughness", rough)
+	return m
+
+
 static func emissive(col: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col

@@ -389,9 +389,11 @@ func _build_pad_props() -> void:
 
 
 func _build_vehicle() -> void:
-	var white := Kit.flat(Color(0.93, 0.93, 0.91), 0.45, 0.1)
+	var white := Kit.hull(Color(0.92, 0.92, 0.90), 3.2, 3.2)                  # welded tank sections
+	var white_srb := Kit.hull(Color(0.92, 0.92, 0.90), 6.5, 3.2, 1.0, 0.5)
+	var white_nose := Kit.hull(Color(0.92, 0.92, 0.90), 2.4, 2.4, 1.0, 0.3)
 	var dark := Kit.flat(Color(0.10, 0.10, 0.11), 0.6, 0.3)
-	var orange := Kit.flat(Color(0.86, 0.40, 0.14), 0.7)
+	var orange := Kit.hull(Color(0.80, 0.37, 0.13), 3.0, 3.0, 0.0, 0.4, 1.0)    # sprayed foam
 	var steel := Kit.pbr("metal_plate", 0.5, Color(0.55, 0.56, 0.58), 1.0, 1.0, true)
 
 	# the launch table: a round concrete stub the vehicle stands on
@@ -489,7 +491,7 @@ func _build_vehicle() -> void:
 	nm.bottom_radius = 3.0
 	nm.height = 14.0
 	nose.mesh = nm
-	nose.material_override = white
+	nose.material_override = white_nose
 	nose.position.y = HULL_TOP + 12.0 + 7.0
 	add_child(nose)
 
@@ -504,7 +506,7 @@ func _build_vehicle() -> void:
 		bom.height = 52.0
 		bom.radial_segments = 40
 		booster.mesh = bom
-		booster.material_override = white
+		booster.material_override = white_srb
 		booster.position = Vector3(bx, TABLE_H + 26.0 + 0.4, bz)
 		add_child(booster)
 		var cone := MeshInstance3D.new()
@@ -513,7 +515,7 @@ func _build_vehicle() -> void:
 		com.bottom_radius = 2.0
 		com.height = 7.0
 		cone.mesh = com
-		cone.material_override = white
+		cone.material_override = white_nose
 		cone.position = Vector3(bx, TABLE_H + 52.4 + 3.5, bz)
 		add_child(cone)
 		Kit.wall(self, Vector3(4.2, 8.0, 4.2), Vector3(bx, 4.0, bz))
