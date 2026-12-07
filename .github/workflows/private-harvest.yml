@@ -1,0 +1,87 @@
+name: Private harvest (runs here, stores in the private repo)
+
+# Runs in this public repo so it uses free Actions minutes; results go to the PRIVATE repo's releases
+# (needs secret PRIVATE_REPO_TOKEN: fine-grained token, Game-Asset, Contents read/write). Nothing private lands in this repo.
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "photos | scans | both"
+        required: false
+        default: "both"
+      categories:
+        required: false
+        default: ""
+      per_category:
+        required: false
+        default: "40"
+      per_source:
+        required: false
+        default: "150"
+
+permissions:
+  contents: read
+
+env:
+  PRIVATE_REPO: richid-stack/Game-Asset
+
+jobs:
+  check-token:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Token can reach the private repo
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: gh api repos/$PRIVATE_REPO --jq '.full_name + " push=" + (.permissions.push|tostring)'
+
+  photos:
+    needs: check-token
+    if: ${{ inputs.job == 'photos' || inputs.job == 'both' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+      PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
+      UNSPLASH_KEY: ${{ secrets.UNSPLASH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow numpy
+      - run: |
+          python -u pipeline/harvest.py --max-minutes 150 --out out --buckets public,private --categories "${{ inputs.categories }}" \
+            --per-category "${{ inputs.per_category }}"
+      - name: Publish to the private repo release
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          n=${{ github.run_number }}; T=pipeline-harvest-private
+          gh release view $T -R $PRIVATE_REPO >/dev/null 2>&1 || gh release create $T -R $PRIVATE_REPO --title $T --notes "Private harvest batches"
+          (cd out && zip -qr ../private-$n-photos.zip photos)
+          cp out/manifest.json private-$n-manifest.json; cp out/harvest_report.md private-$n-report.md
+          cp out/CREDITS_public.md private-$n-credits-public.md; cp out/CREDITS_private_only.md private-$n-credits-private.md
+          gh release upload $T -R $PRIVATE_REPO private-$n-photos.zip private-$n-manifest.json private-$n-report.md private-$n-credits-public.md private-$n-credits-private.md --clobber
+          for f in out/sheets/*.jpg; do cp "$f" "private-$n-sheet-$(basename $f)"; gh release upload $T -R $PRIVATE_REPO "private-$n-sheet-$(basename $f)" --clobber; done
+
+  scans:
+    needs: check-token
+    if: ${{ inputs.job == 'scans' || inputs.job == 'both' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -u pipeline/scans.py --out out --sources polyhaven,sketchfab --buckets public,private \
+            --categories "${{ inputs.categories }}" --per-source "${{ inputs.per_source }}"
+      - name: Publish to the private repo release
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          n=${{ github.run_number }}; T=pipeline-scans-private
+          gh release view $T -R $PRIVATE_REPO >/dev/null 2>&1 || gh release create $T -R $PRIVATE_REPO --title $T --notes "Private scan batches"
+          for s in polyhaven sketchfab; do
+            if [ -d out/models/$s ]; then (cd out && zip -qr ../pub-$n-$s.zip models/$s) && gh release upload $T -R $PRIVATE_REPO pub-$n-$s.zip --clobber; fi
+          done
+          cp out/manifest_scans.json pub-$n-manifest.json; cp out/scans_report.md pub-$n-report.md
+          cp out/CREDITS_scans_public.md pub-$n-credits-public.md; cp out/CREDITS_scans_private_only.md pub-$n-credits-private.md
+          gh release upload $T -R $PRIVATE_REPO pub-$n-manifest.json pub-$n-report.md pub-$n-credits-public.md pub-$n-credits-private.md --clobber
