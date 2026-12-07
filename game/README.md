@@ -18,7 +18,9 @@ foot of the tower. At 05:57 the commander names the ship and a painter on a mast
 see it again from the lift). Press **E** at the lift, ride up with the commander and the doctor, and **E** again at the hatch.
 Then the ship's launch and the long way out are one title card, and the Tessera-4 slice below begins.
 **Enter** skips the prologue. The crew are Rocketbox avatars wearing name tapes (`crew.gd`, `nametape.gd`); the pad, tower and
-vehicle are primitive stand-ins built in code with Poly Haven concrete and asphalt. The names and the dialogue are provisional.
+vehicle are primitive stand-ins built in code with Poly Haven concrete and asphalt. The sky is a real photograph (a Poly Haven
+HDRI, CC0, staged into `models/sky/` by the "Stage game models" workflow; without it, or in headless runs, a procedural sky is used);
+its sun is turned to match the sun light. The names and the dialogue are provisional.
 Chapters two (launch, transit) and three (descent) are not built yet.
 
 ## Playing the slice (Tessera-4)
