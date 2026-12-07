@@ -40,7 +40,7 @@ jobs:
           PER_CATEGORY: ${{ inputs.per_category }}
           SOURCES: ${{ inputs.sources }}
         run: |
-          python pipeline/harvest.py --out out --categories "$CATEGORIES" \
+          python -u pipeline/harvest.py --max-minutes 150 --out out --categories "$CATEGORIES" \
             --per-category "$PER_CATEGORY" --sources "$SOURCES"
           python pipeline/manifest.py out/manifest.json
       - name: Publish
