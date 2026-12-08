@@ -54,7 +54,7 @@ def cutout(path):
     im = remove(Image.open(path).convert("RGB")); bg = Image.new("RGBA", im.size, (127, 127, 127, 255)); bg.alpha_composite(im)
     return im, bg.convert("RGB")
 def run_triposr(files):
-    sh("pip install -q rembg onnxruntime-gpu omegaconf einops transformers trimesh xatlas typeguard opencv-python-headless imageio scipy scikit-image 2>&1 | tail -2")
+    sh("pip install -q rembg onnxruntime-gpu omegaconf einops 'transformers<5' trimesh xatlas typeguard opencv-python-headless imageio scipy scikit-image 2>&1 | tail -2")
     if not os.path.isdir("/kaggle/TripoSR"): sh("git clone -q https://github.com/VAST-AI-Research/TripoSR /kaggle/TripoSR")
     install_shims(); sys.path.insert(0, "/kaggle/TripoSR"); import torch
     from tsr.system import TSR
@@ -73,7 +73,7 @@ def run_triposr(files):
         except Exception as e: print("triposr fail", iid, e); REPORT["models"].setdefault("triposr", {}).setdefault("fails", []).append(f"{iid}: {e}")
     return done
 def run_triposg(files):
-    sh("pip install -q diffusers transformers accelerate rembg onnxruntime-gpu trimesh pymeshlab scikit-image einops omegaconf peft jaxtyping typeguard opencv-python-headless imageio scipy 2>&1 | tail -2")
+    sh("pip install -q diffusers 'transformers<5' accelerate rembg onnxruntime-gpu trimesh pymeshlab scikit-image einops omegaconf peft jaxtyping typeguard opencv-python-headless imageio scipy 2>&1 | tail -2")
     if not os.path.isdir("/kaggle/TripoSG"): sh("git clone -q https://github.com/VAST-AI-Research/TripoSG /kaggle/TripoSG")
     install_shims(); sys.path.insert(0, "/kaggle/TripoSG"); import torch
     from huggingface_hub import snapshot_download
@@ -85,8 +85,8 @@ def run_triposg(files):
         iid = os.path.splitext(os.path.basename(f))[0]
         if os.path.exists(f"{od}/{iid}.glb"): continue
         try:
-            _, img = cutout(f); tmp = f"{OUT}/_t.png"; img.save(tmp)
-            out = pipe(image=tmp, generator=torch.Generator("cuda").manual_seed(0), num_inference_steps=50, guidance_scale=7.0).samples[0]
+            _, img = cutout(f); img.save(f"{OUT}/_t.png")
+            out = pipe(image=img, generator=torch.Generator("cuda").manual_seed(0), num_inference_steps=50, guidance_scale=7.0).samples[0]
             import trimesh; trimesh.Trimesh(out[0].astype("float32"), out[1]).export(f"{od}/{iid}.glb"); done += 1
         except Exception as e: print("triposg fail", iid, e); REPORT["models"].setdefault("triposg", {}).setdefault("fails", []).append(f"{iid}: {e}")
     return done
@@ -110,7 +110,7 @@ def main():
         try:
             n = {"triposr": run_triposr, "triposg": run_triposg}[m](files); REPORT["models"].setdefault(m, {})["meshes"] = n
         except Exception as e:
-            REPORT["models"].setdefault(m, {})["error"] = traceback.format_exc()[-1500:]; print(m, "FAILED", e)
+            REPORT["models"].setdefault(m, {})["error"] = (lambda t: t[:700] + " ... " + t[-700:])(traceback.format_exc()); print(m, "FAILED", e)
         REPORT["models"][m]["seconds"] = round(time.time() - t); save_report()
     sheet(); REPORT["finished"] = time.strftime("%F %T"); save_report()
 main()
