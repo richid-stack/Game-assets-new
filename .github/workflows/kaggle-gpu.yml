@@ -29,11 +29,11 @@ on:
         default: false
         type: boolean
       mode:
-        description: "run = start a new GPU run and wait. collect = do NOT start anything, just wait for the run already on Kaggle and download it (use this after a wait timed out)."
+        description: "run = start a new GPU run and wait. collect = do NOT start anything, just wait for the run already on Kaggle and download it (use this after a wait timed out). download = do not start or wait, just download the latest output now (use when Kaggle shows Complete but the status check still says Queued)."
         required: false
         default: "run"
         type: choice
-        options: [run, collect]
+        options: [run, collect, download]
       run_limit_minutes:
         description: "Kill the Kaggle run itself if it runs longer than this (only counts once it has started)"
         required: false
@@ -77,7 +77,7 @@ jobs:
       # runner (CPU, same Python, files laid out like Kaggle's /kaggle/src/script.py) and stop here if it crashes.
       # The script sees KAGGLE_DRY_RUN=1 and may shorten its work; it must not need a GPU to get past start-up.
       - name: Preflight (dry run on the runner before the Kaggle queue)
-        if: ${{ inputs.mode != 'collect' && inputs.skip_preflight != true }}
+        if: ${{ inputs.mode == 'run' && inputs.skip_preflight != true }}
         run: |
           set -e
           code=$(python3 -c "import json; m=json.load(open('$DIR/kernel-metadata.json')); print(m['code_file'] if m.get('kernel_type')=='script' else '')")
@@ -104,13 +104,14 @@ jobs:
           sed -i "s/KAGGLE_USER/${user}/" "$DIR/kernel-metadata.json"
           slug=$(python -c "import json,sys; print(json.load(open('$DIR/kernel-metadata.json'))['id'])")
           echo "SLUG=$slug" >> "$GITHUB_ENV"
-          if [ "$MODE" = "collect" ]; then
+          if [ "$MODE" = "collect" ] || [ "$MODE" = "download" ]; then
             echo "Collect mode: not starting a new run, waiting for $slug"
           else
             kaggle kernels push -p "$DIR" --accelerator "$ACC" -t $(( RUN_LIMIT_MIN * 60 ))
           fi
 
       - name: Wait for it to finish
+        if: ${{ inputs.mode != 'download' }}
         run: |
           deadline=$(( $(date +%s) + MAX_MIN * 60 ))
           while true; do
