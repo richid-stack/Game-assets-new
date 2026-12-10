@@ -75,7 +75,7 @@ jobs:
             echo "::error::the bot did not reach the beacon"; echo "$out" | tail -30; exit 1
           fi
 
-      - name: Smoke test, a bot plays the prologue on Earth (lift, hatch) and then the slice
+      - name: Smoke test, a bot plays the prologue on Earth (lift, hatch), the launch and then the slice
         run: |
           cd game
           out=$(timeout 900 godot --headless --fixed-fps 60 -- --bot --prologue 2>&1 || true)
@@ -83,7 +83,7 @@ jobs:
           if echo "$out" | grep -q -E "SCRIPT ERROR|Parse Error"; then
             echo "::error::script errors in the prologue"; echo "$out" | grep -E "SCRIPT ERROR|Parse Error" | head -10; exit 1
           fi
-          for want in "prologue: at the top" "prologue: boarding" "prologue done" "REACHED THE BEACON"; do
+          for want in "prologue: at the top" "prologue: boarding" "launch begins" "launch card TESSERA-4" "launch done" "prologue done" "REACHED THE BEACON"; do
             if ! echo "$out" | grep -q "$want"; then
               echo "::error::missing: $want"; echo "$out" | tail -30; exit 1
             fi

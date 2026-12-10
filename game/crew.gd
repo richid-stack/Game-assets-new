@@ -21,6 +21,10 @@ const CLIPS := {
 	"walk": ["UAL1", "Walk"],
 	"fold": ["UAL2", "Idle_FoldArms"],
 	"radio": ["UAL2", "Idle_TalkingPhone"],
+	"sit": ["UAL1", "Sitting_Idle"],
+	"sit_talk": ["UAL1", "Sitting_Talking"],
+	"sit_nod": ["UAL1", "Sitting_Nodding"],
+	"sit_look": ["UAL1", "Sitting_Idle02"],
 }
 
 var who := "Pilot_Female_01"                 # folder under res://models/crew/ (also the fbx name)
@@ -32,6 +36,8 @@ var route: Array = []                        # Vector3 waypoints (world space); 
 var walk_speed := 1.25
 var pause_at_points := 4.0                   # seconds standing at each waypoint
 var stand_clip := "idle"                     # what to do while paused at a waypoint
+var talk_clip := "talk"                      # what to play while this person speaks (a seated crew member uses "sit_talk")
+var seated := false                          # no route, no collision capsule: strapped into a couch
 var model: Node3D
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
@@ -53,15 +59,16 @@ func _ready() -> void:
 	model = ps.instantiate() as Node3D
 	add_child(model)
 	# you cannot walk through a person
-	var body := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.3
-	cap.height = 1.75
-	cs.shape = cap
-	cs.position.y = 0.875
-	body.add_child(cs)
-	add_child(body)
+	if not seated:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = 0.3
+		cap.height = 1.75
+		cs.shape = cap
+		cs.position.y = 0.875
+		body.add_child(cs)
+		add_child(body)
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
 	for c in model.get_children():
 		if c is AnimationPlayer:
@@ -82,7 +89,7 @@ func _ready() -> void:
 
 
 func _wanted() -> Array:
-	var w: Array = [clip, stand_clip]
+	var w: Array = [clip, stand_clip, talk_clip]
 	w.append_array(extra_clips)
 	if not route.is_empty():
 		w.append("walk")
@@ -191,6 +198,11 @@ func _set_materials() -> void:
 func play(name: String, blend := 0.3) -> void:
 	if anim and anim.has_animation(name) and anim.current_animation != name:
 		anim.play(name, blend)
+
+
+## Starts or stops this person's speaking gesture. Falls back to the idle clip when they stop.
+func speak(on: bool) -> void:
+	play(talk_clip if on else clip)
 
 
 ## Turns on the spot to face a point (world space).

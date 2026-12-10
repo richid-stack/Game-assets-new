@@ -377,6 +377,121 @@ def drop_thud():
     return fade_edges(norm(x, 0.8), 2)
 
 
+
+
+# --- chapter two: the launch -------------------------------------------------------------------------------------
+def rumble_loop():
+    """Engines heard through the structure: a deep roar, a crackle on top, a slow beat."""
+    r = rng(71)
+    dur = 10.0
+    n = sec(dur + 1.5)
+    t = t_axis(n)
+    base = noise(n, r)
+    low = lp(base, 90) * 5.0
+    mid = bp(noise(n, r), 120, 700) * 1.6
+    crackle = hp(noise(n, r), 1500) * 0.35 * (np.abs(noise(n, r)) > 1.6)
+    crackle = lp(crackle, 5000) * 2.0
+    beat = 0.75 + 0.25 * np.sin(2 * np.pi * t / dur * 7) * np.sin(2 * np.pi * t / dur * 2 + 0.6)
+    structure = np.sin(2 * np.pi * 31.0 * t) * 0.4 + np.sin(2 * np.pi * 47.5 * t + 1.1) * 0.25
+    x = (low + mid + structure) * beat + crackle
+    x = loop_seamless(x, 1.5)
+    return norm(x, 0.8)
+
+
+def cabin_hum_loop():
+    """Fans and pumps inside the capsule."""
+    r = rng(73)
+    dur = 10.0
+    n = sec(dur + 1.0)
+    t = t_axis(n)
+    x = np.zeros(n)
+    for f, a in [(100.0, 0.5), (200.0, 0.3), (50.0, 0.4), (317.0, 0.08)]:
+        # whole cycles over the loop so it repeats cleanly
+        f = round(f * dur) / dur
+        x += a * np.sin(2 * np.pi * f * t + r.uniform(0, 6.28))
+    air = bp(noise(n, r), 800, 4200) * 0.18
+    x = x * 0.5 + air * (0.7 + 0.3 * np.sin(2 * np.pi * t / dur * 3))
+    x = loop_seamless(x, 1.0)
+    return norm(x, 0.5)
+
+
+def ignition():
+    """Main engine start: a few pops, then the roar climbs."""
+    r = rng(75)
+    dur = 5.0
+    n = sec(dur)
+    t = t_axis(n)
+    x = np.zeros(n)
+    for t0, g in [(0.0, 0.6), (0.35, 0.8), (0.7, 1.0)]:
+        pop = lp(noise(sec(0.25), r), 300) * env_exp(sec(0.25), 0.07, 0.004)
+        mix_at(x, pop * 3.0, t0, g)
+    rise = np.clip((t - 0.4) / 3.5, 0.0, 1.0) ** 1.6
+    roar = (lp(noise(n, r), 120) * 5.0 + bp(noise(n, r), 150, 900) * 1.5 + hp(noise(n, r), 1800) * 0.18) * rise
+    x += roar
+    x *= np.minimum(1.0, (dur - t) / 0.4)
+    return fade_edges(norm(x, 0.85), 5)
+
+
+def clack():
+    """A latch or a harness buckle."""
+    r = rng(77)
+    n = sec(0.35)
+    x = ring(1900, 0.012, n) * 0.8 + ring(740, 0.03, n) * 0.6 + ring(3100, 0.006, n) * 0.4
+    x += hp(noise(n, r), 2500) * env_exp(n, 0.004, 0.0002) * 0.6
+    x = reverb(x, r, 0.25, 0.2, 3000)
+    return fade_edges(norm(x, 0.7), 2)
+
+
+def pyro_bang():
+    """Separation bolts: a hard crack, a ring in the metal and a short rumble."""
+    r = rng(79)
+    n = sec(2.4)
+    x = np.zeros(n)
+    crack = hp(noise(n, r), 800) * env_exp(n, 0.02, 0.0002) * 2.0
+    thump = lp(noise(n, r), 140) * env_exp(n, 0.25, 0.001) * 4.0
+    x += crack + thump
+    x += ring(420, 0.5, n) * 0.5 + ring(1130, 0.25, n) * 0.3 + ring(2650, 0.12, n) * 0.2
+    x = reverb(x, r, 0.9, 0.35, 2200)
+    return fade_edges(norm(x, 0.9), 3)
+
+
+def creak(seed):
+    """A big metal thing bearing its own weight."""
+    r = rng(seed)
+    dur = 1.1
+    n = sec(dur)
+    t = t_axis(n)
+    f = 95.0 + 40.0 * np.sin(2 * np.pi * (0.9 + 0.3 * r.random()) * t) + 70.0 * t
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = (np.sin(ph) + 0.5 * np.sin(2.01 * ph) + 0.3 * np.sin(3.02 * ph)) * (np.sin(np.pi * t / dur) ** 2)
+    stick = (np.abs(np.sin(2 * np.pi * 23.0 * t)) > 0.97) * noise(n, r) * 0.5
+    x = bp(x + stick, 120, 1800)
+    return fade_edges(norm(x, 0.5), 8)
+
+
+def radio_click():
+    """The squelch at either end of a transmission."""
+    r = rng(81)
+    n = sec(0.16)
+    x = hp(noise(n, r), 1200) * env_exp(n, 0.03, 0.0005) * 1.2
+    x += ring(1500, 0.02, n) * 0.4
+    return fade_edges(norm(lp(x, 6000), 0.5), 2)
+
+
+def beacon_loop():
+    """The carrier tone: narrow, steady, a slow pulse in it, nothing you could decode."""
+    r = rng(83)
+    dur = 12.0
+    n = sec(dur + 1.0)
+    t = t_axis(n)
+    f = round(612.0 * dur) / dur
+    x = np.sin(2 * np.pi * f * t) * 0.6 + np.sin(2 * np.pi * f * 1.5 * t + 0.4) * 0.12
+    # eleven slow pulses, all the same, evenly spaced: it is a machine
+    pulse = 0.55 + 0.45 * np.clip(np.sin(2 * np.pi * t / dur * 11) * 3.0, -1, 1) * 0.5 + 0.0
+    x = x * pulse + bp(noise(n, r), 560, 680, 2) * 0.05
+    x = loop_seamless(x, 1.0)
+    return norm(x, 0.5)
+
 # --------------------------------------------------------------------------------------------------------
 def save(name, x, quality=4):
     os.makedirs(OUT, exist_ok=True)
@@ -423,6 +538,15 @@ def main():
     for i in range(2):
         save("gear_%d" % (i + 1), gear_rattle(600 + i))
     save("drop_thud", drop_thud())
+    save("rumble_loop", rumble_loop())
+    save("cabin_hum_loop", cabin_hum_loop())
+    save("ignition", ignition())
+    save("clack", clack())
+    save("pyro_bang", pyro_bang())
+    for i in range(2):
+        save("creak_%d" % (i + 1), creak(90 + i))
+    save("radio_click", radio_click())
+    save("beacon_loop", beacon_loop())
 
 
 if __name__ == "__main__":

@@ -154,7 +154,7 @@ func _ready() -> void:
 			shot_name = a.substr(7)
 	# The game opens on Earth. The test bot and the planet screenshots go straight to Tessera-4,
 	# unless asked for the prologue (--prologue, or a pad_* shot).
-	var forced := OS.get_cmdline_user_args().has("--prologue") or shot_name.begins_with("pad_")
+	var forced := OS.get_cmdline_user_args().has("--prologue") or shot_name.begins_with("pad_") or shot_name.begins_with("launch")
 	if (bot_on or shot_name != "") and not forced:
 		want_prologue = false
 	if want_prologue and ResourceLoader.exists("res://models/crew/Pilot_Female_01/Export/Pilot_Female_01.fbx"):
@@ -186,7 +186,7 @@ func _start_planet() -> void:
 	_spawn_weapon()
 	if enemies_on and not shot_name.begins_with("zombie") and shot_name != "pistol":
 		_spawn_enemies()
-	if shot_name != "" and not shot_name.begins_with("pad_"):
+	if shot_name != "" and not shot_name.begins_with("pad_") and not shot_name.begins_with("launch"):
 		_setup_shot(shot_name)
 	elif bot_on:
 		player.bot_active = true

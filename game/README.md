@@ -16,12 +16,27 @@ The game now opens on Earth (`prologue.gd`, about three minutes). You walk the l
 the crew: ABARA and HOLLIS by the transport van, MENDES and OBI at the gate house, pad lead NAIR and Commander LINDQVIST at the
 foot of the tower. At 05:57 the commander names the ship and a painter on a mast lift stencils MERIDIAN down the hull (you
 see it again from the lift). Press **E** at the lift, ride up with the commander and the doctor, and **E** again at the hatch.
-Then the ship's launch and the long way out are one title card, and the Tessera-4 slice below begins.
+Then chapter two begins (below), and after it the Tessera-4 slice.
 **Enter** skips the prologue. The crew are Rocketbox avatars wearing name tapes (`crew.gd`, `nametape.gd`); the pad, tower and
 vehicle are primitive stand-ins built in code with Poly Haven concrete and asphalt. The sky is a real photograph (a Poly Haven
 HDRI, CC0, staged into `models/sky/` by the "Stage game models" workflow; without it, or in headless runs, a procedural sky is used);
 its sun is turned to match the sun light. The names and the dialogue are provisional.
-Chapters two (launch, transit) and three (descent) are not built yet.
+Chapter three (the descent to the surface) is not built yet.
+
+## Chapter two: the launch (`launch.gd`, about four minutes)
+
+The hatch closes and you are in the capsule at the top of the vehicle: six couches in a ring, everyone lying on their back with their
+heads toward the middle (you, and the five crew, the same Rocketbox avatars seated and tipped over). The cabin is built in code (the
+inside of a truncated cone, lockers, a ring of flight-data screens that show the live clock, altitude, speed and g, a hatch window and
+two side windows). You can turn your head with the mouse (slower the more g you pull); you cannot get up.
+The ride is five short scenes with a grey-out between them (countdown, ignition and liftoff, max-Q, booster separation, the last burn and
+main engine cutoff), then the long cruise as six title cards (ship clock and home clock drifting apart) ending with the beacon's carrier
+tone, and the Tessera-4 slice begins. Everything that changes (g, shake, sky, sun, sound, screens) is a function of the mission clock.
+The sky fades from the dawn photograph to stars, the Earth (procedural, not a photograph yet) appears at cutoff, and a pen and E.'s
+photograph float free when the engines stop. The sound is synthesised too (`tools/make_sounds.py`: engine roar, ignition, separation
+bangs, cabin hum, creaks, radio squelch, the beacon's tone). The dialogue is provisional. **Enter** skips it.
+
+Shots: `--shot=launch_cabin|launch_up|launch_look|launch_ignite|launch_maxq|launch_sep|launch_g|launch_zero|launch_earth|launch_cmd|launch_card`.
 
 ## Playing the slice (Tessera-4)
 
