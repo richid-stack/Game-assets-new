@@ -13,6 +13,7 @@ const CrewScript := preload("res://crew.gd")
 const PlayerScript := preload("res://player.gd")
 const AudioScript := preload("res://audio.gd")
 const Kit := preload("res://kit.gd")
+const LaunchScript := preload("res://launch.gd")
 
 const HULL_R := 4.4
 const HULL_TOP := 84.0
@@ -63,6 +64,10 @@ var _ride_t := 0.0
 var _ride_off := Vector3.ZERO
 var _board_t := 0.0
 var _crew := {}                       # name -> crew node
+var _env: Environment                 # the world's environment and sun, so chapter two can take them over
+var _sun: DirectionalLight3D
+var _speaker := ""                    # who is talking now (their gesture stops when the line ends)
+var _launch                           # chapter two, once it has begun
 var _intro_t := -1.0                 # >= 0 while the opening card is up
 var _bot_step := 0
 
@@ -187,6 +192,7 @@ func _build_environment() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	_env = env
 
 	# the sun
 	var sun := DirectionalLight3D.new()
@@ -199,6 +205,7 @@ func _build_environment() -> void:
 	sun.light_volumetric_fog_energy = 1.0
 	sun.transform = Transform3D(Basis.looking_at(-toward_sun, Vector3.UP), Vector3.ZERO)
 	add_child(sun)
+	_sun = sun
 
 
 func _build_ground() -> void:
@@ -976,6 +983,19 @@ func _say(speaker: String, text: String, secs: float = 3.8) -> void:
 	_lines.append([speaker, text, secs])
 
 
+## Whoever is speaking gestures; the one who was speaking goes back to what they were doing.
+func _set_speaker(who: String) -> void:
+	if who == _speaker:
+		return
+	var old: Node3D = _crew.get(_speaker) as Node3D
+	if old and old.has_method("speak"):
+		old.call("speak", false)
+	_speaker = who
+	var c: Node3D = _crew.get(who) as Node3D
+	if c and c.has_method("speak"):
+		c.call("speak", true)
+
+
 func _once(key: String) -> bool:
 	if _beats.has(key):
 		return false
@@ -1134,7 +1154,43 @@ func _tick_board(delta: float) -> void:
 	_card_body.modulate.a = card * clampf((t - 3.4) / 1.0, 0.0, 1.0)
 	audio.master_db = -clampf(t - 7.0, 0.0, 3.0) * 6.0
 	if t >= 10.5:
-		_finish()
+		_start_launch()
+
+
+## Chapter two: the pad is put away, the cabin is built, and the launch runs until it hands back to us.
+func _start_launch() -> void:
+	if state == "launch" or state == "done":
+		return
+	state = "launch"
+	player.frozen = true
+	player.set_process(false)
+	player.set_physics_process(false)
+	# put the pad away in one piece (nothing in it is needed again)
+	var pad := Node3D.new()
+	pad.name = "PadWorld"
+	add_child(pad)
+	for c in get_children():
+		if c is Node3D and c != pad and c != player and c != _sun:
+			c.reparent(pad, false)
+	pad.visible = false
+	pad.process_mode = Node.PROCESS_MODE_DISABLED
+	player.hide()
+	_lines.clear()
+	_line_left = 0.0
+	_crew = {}
+	_launch = LaunchScript.new()
+	_launch.host = self
+	_launch.audio = audio
+	_launch.env = _env
+	_launch.sun = _sun
+	_launch.film = film
+	_launch.bot_on = bot_on
+	_launch.shot_name = shot_name
+	add_child(_launch)
+	_launch.finished.connect(_finish)
+	audio.master_db = 0.0
+	if bot_on:
+		print("[bot] launch begins")
 
 
 func _finish() -> void:
@@ -1182,9 +1238,9 @@ func _process(delta: float) -> void:
 		_line_left = float(l[2])
 		if bot_on:
 			print("[bot] prologue line ", l[0], ": ", l[1])
-		var c: Node3D = _crew.get(l[0]) as Node3D
-		if c and c.has_method("play"):
-			c.call("play", "talk")
+		_set_speaker(String(l[0]))
+	if _line_left <= 0.0 and _lines.is_empty() and _speaker != "":
+		_set_speaker("")
 	var sub_a := 1.0 if _line_left > 0.25 else 0.0
 	_sub_name.modulate.a = move_toward(_sub_name.modulate.a, sub_a, delta * 4.0)
 	_sub_text.modulate.a = _sub_name.modulate.a
@@ -1213,6 +1269,8 @@ func _physics_process(delta: float) -> void:
 			_tick_arm(delta)
 		"board":
 			_tick_board(delta)
+	if state == "launch":
+		return
 	if film and shot_name == "":
 		_film(delta)
 	elif bot_on and shot_name == "":
@@ -1374,6 +1432,9 @@ func _film(delta: float) -> void:
 # --- screenshots -----------------------------------------------------------------------------------------------
 
 func _setup_shot(shot: String) -> void:
+	if shot.begins_with("launch"):
+		_start_launch()
+		return
 	player.frozen = true
 	player.set_physics_process(false)
 	_hint.visible = false
