@@ -42,6 +42,7 @@ const BASE_GROUP := Vector3(-10.5, 0.0, 9.0)
 var bot_on := false
 var film := false                     # --film: a slower, looking-around bot for recording a video (the game quits at the end)
 var shot_name := ""
+var launch_only := false              # --launch: start in the capsule (chapter two), e.g. with --film to record it
 var state := "walk"                   # walk | ride | arm | board | done
 var player: CharacterBody3D
 var audio: Node
@@ -90,6 +91,8 @@ func _ready() -> void:
 			bot_on = true
 		elif a == "--film":
 			film = true
+		elif a == "--launch":
+			launch_only = true
 		elif a.begins_with("--shot="):
 			shot_name = a.substr(7)
 	_build_environment()
@@ -105,7 +108,9 @@ func _ready() -> void:
 	_build_player()
 	_build_hud()
 	_build_audio()
-	if shot_name != "":
+	if launch_only and shot_name == "":
+		_start_launch()
+	elif shot_name != "":
 		_setup_shot(shot_name)
 	elif film:
 		player.bot_active = true

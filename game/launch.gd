@@ -134,6 +134,7 @@ func _ready() -> void:
 	_build_couches()
 	_build_crew()
 	_build_screens()
+	_build_air()
 	_build_lights()
 	_build_dust()
 	_build_loose_things()
@@ -162,7 +163,7 @@ func _setup_environment() -> void:
 	_pano_mat = _pano.sky_material
 	env.fog_enabled = false
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.03
+	env.volumetric_fog_density = 0.0                  # the air is only inside the cabin (a fog volume), so the windows look out on clear sky
 	env.volumetric_fog_length = 14.0
 	env.volumetric_fog_albedo = Color(1.0, 1.0, 1.0)
 	env.volumetric_fog_anisotropy = 0.7
@@ -173,6 +174,7 @@ func _setup_environment() -> void:
 	env.tonemap_exposure = 1.0
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.4
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY      # the photograph already has its own sun in it
 	sun.directional_shadow_max_distance = 14.0
 	sun.shadow_blur = 0.7
 	sun.light_angular_distance = 0.3
@@ -246,14 +248,14 @@ func _build_cabin() -> void:
 		var wbasis := Basis(Quaternion(Vector3.UP, waxis))
 		var win := CSGCylinder3D.new()
 		win.operation = CSGShape3D.OPERATION_SUBTRACTION
-		win.radius = 0.24
+		win.radius = 0.30
 		win.height = 0.8
 		win.sides = 24
 		win.transform = Transform3D(wbasis, wpos)
 		shell.add_child(win)
 		var bez2 := TorusMesh.new()
-		bez2.inner_radius = 0.22
-		bez2.outer_radius = 0.34
+		bez2.inner_radius = 0.28
+		bez2.outer_radius = 0.40
 		var wb := MeshInstance3D.new()
 		wb.mesh = bez2
 		wb.material_override = dark
@@ -357,7 +359,7 @@ func _eye_pos(deg: float) -> Vector3:
 
 func _build_couches() -> void:
 	var fabric := Kit.flat(Color(0.17, 0.19, 0.25), 0.9)
-	var frame := Kit.flat(Color(0.20, 0.21, 0.23), 0.45, 0.6)
+	var frame := Kit.flat(Color(0.34, 0.35, 0.38), 0.45, 0.5)
 	var seats := [["VOSS", VOSS_DEG]]
 	for c in CREW:
 		seats.append([c[0], c[2]])
@@ -462,6 +464,18 @@ func _lab(parent: Node, text: String, pos: Vector2, size: int, col: Color) -> La
 	return l
 
 
+func _build_air() -> void:
+	var fv := FogVolume.new()
+	fv.shape = RenderingServer.FOG_VOLUME_SHAPE_CYLINDER
+	fv.size = Vector3(R_IN * 2.0 - 0.1, TOP_Y - FLOOR_Y - 0.1, R_IN * 2.0 - 0.1)
+	fv.position = Vector3(0, (TOP_Y + FLOOR_Y) * 0.5, 0)
+	var fm := FogMaterial.new()
+	fm.density = 0.05
+	fm.albedo = Color(1.0, 1.0, 1.0)
+	fv.material = fm
+	cabin.add_child(fv)
+
+
 func _build_lights() -> void:
 	for i in range(4):
 		var o := OmniLight3D.new()
@@ -533,7 +547,7 @@ func _build_loose_things() -> void:
 	pm.albedo_color = Color(0.93, 0.92, 0.88)
 	pm.emission_enabled = true
 	pm.emission = Color(0.93, 0.92, 0.88)
-	pm.emission_energy_multiplier = 0.35
+	pm.emission_energy_multiplier = 0.2
 	_photo.material_override = pm
 	_photo.visible = false
 	var lb := Label3D.new()
@@ -1119,21 +1133,21 @@ void fragment() {
 	vec3 p = ob;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 V = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	float land_n = fbm(p * 2.2 + 3.0);
+	float land_n = fbm(p * 4.6 + 3.0);
 	float land = smoothstep(0.50, 0.54, land_n);
 	float lat = abs(p.y);
 	float ice = smoothstep(0.80, 0.92, lat + 0.07 * fbm(p * 8.0));
-	vec3 ocean = mix(vec3(0.008, 0.04, 0.12), vec3(0.03, 0.13, 0.30), fbm(p * 6.0));
-	float moist = fbm(p * 3.5 + 9.0);
+	vec3 ocean = mix(vec3(0.008, 0.04, 0.12), vec3(0.03, 0.13, 0.30), fbm(p * 11.0));
+	float moist = fbm(p * 7.0 + 9.0);
 	vec3 ground = mix(vec3(0.46, 0.38, 0.24), vec3(0.12, 0.24, 0.10), smoothstep(0.35, 0.65, moist) * (1.0 - smoothstep(0.55, 0.8, lat)));
 	vec3 surf = mix(ocean, ground, land);
 	surf = mix(surf, vec3(0.9, 0.93, 0.97), ice);
-	float cl = smoothstep(0.50, 0.78, fbm(p * 3.0 + 17.0));
-	surf = mix(surf, vec3(1.0), cl * 0.85);
+	float cl = smoothstep(0.58, 0.86, fbm(p * 8.0 + 17.0));
+	surf = mix(surf, vec3(0.92), cl * 0.8);
 	vec3 sd = normalize(sun_dir);
 	float ndl = dot(wn, sd);
 	float day = smoothstep(-0.05, 0.3, ndl);
-	vec3 col = surf * day * 1.15;
+	vec3 col = surf * day * 0.95;
 	float glint = pow(max(dot(reflect(-sd, wn), V), 0.0), 70.0) * (1.0 - land) * (1.0 - cl) * day;
 	col += vec3(1.0, 0.92, 0.8) * glint * 1.2;
 	float rim = pow(1.0 - max(dot(wn, V), 0.0), 3.0);
