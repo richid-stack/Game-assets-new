@@ -38,6 +38,25 @@ bangs, cabin hum, creaks, radio squelch, the beacon's tone). The dialogue is pro
 
 Shots: `--shot=launch_cabin|launch_up|launch_look|launch_ignite|launch_maxq|launch_sep|launch_g|launch_zero|launch_earth|launch_cmd|launch_card`.
 
+## Voices
+
+Every line of dialogue is spoken, not just subtitled: the crew, the ground staff, LAUNCH CONTROL (through a radio filter,
+one number per second for the countdowns) and Voss's recorder logs. The voices are generated, one per character, with
+Kokoro-82M (Apache-2.0) and `kokoro-onnx` (MIT): `tools/make_voices.py` reads the dialogue out of the scripts
+(`tools/voice_lines.py` finds it), speaks it, and writes `audio/voice/*.ogg` and `voice_index.gd` (each line's length and a
+mouth-movement envelope). The cast is the `CAST` table at the top of `make_voices.py`; change a voice there and run it again.
+
+    pip install kokoro-onnx soundfile numpy        # and ffmpeg
+    # kokoro-v1.0.onnx and voices-v1.0.bin: https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
+    python3 tools/make_voices.py --model kokoro-v1.0.onnx --voices voices-v1.0.bin --report
+
+A file is found by speaker plus the md5 of the words (`voice.gd`), so editing a line leaves it silent (the subtitle still
+shows) until the tool is run again; `tests/test_voice_lines.py` fails until it has been. In the game the voice of someone
+in the scene comes from their head (3D), Voss's recorder and the radio are flat, the world's loops duck while somebody
+speaks, the capsule adds a little room reverb, and the speaker's jaw follows the voice (the avatars have jaw and eyelid bones;
+they also blink). `--shot=pad_face` with `--mouth-test` or `--blink-test` renders a face close-up to check them.
+Not yet heard on real speakers, and the voices are a text-to-speech stand-in for real actors.
+
 ## Playing the slice (Tessera-4)
 
 You are J. Voss, engineer on the relief ship MERIDIAN, sent after the first expedition (HALCYON) went silent.
@@ -88,7 +107,7 @@ Test switches, after `--` on the command line:
 ## Licences and the public repo
 
 This repo is public. Builds in its releases may only contain CC0 / MIT content (Poly Haven, Quaternius,
-Rocketbox, Kenney). Assets from the private Game-Asset repo (Sketchfab, Freesound) must not be put into
+Rocketbox, Kenney; the voices are generated with Kokoro-82M, Apache-2.0). Assets from the private Game-Asset repo (Sketchfab, Freesound) must not be put into
 anything published here. A build that uses them has to be made and released inside the private repo.
 
 ## New workflows (all manual: Actions tab -> pick one -> Run workflow)
