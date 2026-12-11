@@ -16,6 +16,7 @@ const AudioScript := preload("res://audio.gd")
 const WeaponScript := preload("res://weapon.gd")
 const PrologueScript := preload("res://prologue.gd")
 const Kit := preload("res://kit.gd")
+const Voice := preload("res://voice.gd")
 
 
 const SKY_CODE := """
@@ -752,7 +753,14 @@ func _stamp() -> String:
 	return "%s   T+%02d:%02d" % [planet["player_tag"], t / 60, t % 60]
 
 
+## Voss speaks into the suit recorder. A new log cuts the one before it, as the recorder would be switched on again.
 func _say(text: String, secs: float) -> void:
+	if shot_name == "" and audio != null:
+		var v := Voice.line("VOSS", text)
+		if not v.is_empty():
+			audio.stop_voices(0.2)
+			audio.say(v["stream"], null, 1.0)
+			secs = maxf(secs, float(v["len"]) + 1.2)
 	hud.show_log("%s\n%s" % [_stamp(), text], secs)
 	if bot_on:
 		print("[bot] log %s: %s" % [_stamp().replace("   ", " "), text.substr(0, 48)])

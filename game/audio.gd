@@ -20,11 +20,26 @@ var _alarm_t := 0.0
 var _gust := 0.0
 var master_db := 0.0
 var enabled := true
+var duck_db := 0.0             # the world gets quieter while somebody speaks
+var _voices: Array = []        # players of lines being spoken now
+var _voice_left := 0.0         # game seconds until the last of them ends
+
+const VOICE_BUS := "Voice"
 
 
 func _ready() -> void:
 	_rng.randomize()
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if AudioServer.get_bus_index(VOICE_BUS) < 0:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, VOICE_BUS)
+		AudioServer.set_bus_send(i, "Master")
+
+
+func _process(delta: float) -> void:
+	_voice_left = maxf(0.0, _voice_left - delta)
+	duck_db = move_toward(duck_db, -7.0 if _voice_left > 0.0 else 0.0, delta * (40.0 if _voice_left > 0.0 else 14.0))
 
 
 ## True if the slot has at least one sound in either folder.
@@ -120,7 +135,7 @@ func start_loop(loop_name: String, slot: String, vol_db := -20.0) -> void:
 func loop_db(loop_name: String, vol_db: float) -> void:
 	if _loops.has(loop_name):
 		var p: AudioStreamPlayer = _loops[loop_name]
-		p.volume_db = vol_db + master_db
+		p.volume_db = vol_db + master_db + duck_db
 
 
 func stop_all() -> void:
@@ -129,6 +144,68 @@ func stop_all() -> void:
 	for c in get_children():
 		if c is AudioStreamPlayer or c is AudioStreamPlayer3D:
 			c.stop()
+
+
+## Speaks a line (a stream from voice.gd). `at` is whoever is talking: the voice then comes from their head
+## (a crew node offers one through voice_anchor()). Over the radio, or in the player's own recorder, `at` is null
+## and the voice is flat. Returns the player so that the caller can cut it short.
+func say(stream: AudioStream, at: Node3D = null, vol_db := 0.0) -> Node:
+	if not enabled or stream == null:
+		return null
+	var p: Node
+	if at != null and at.is_inside_tree():
+		var q := AudioStreamPlayer3D.new()
+		q.stream = stream
+		q.volume_db = vol_db + master_db
+		q.unit_size = 10.0
+		q.max_distance = 90.0
+		q.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		q.bus = VOICE_BUS
+		var host: Node3D = at.call("voice_anchor") if at.has_method("voice_anchor") else at
+		host.add_child(q)
+		p = q
+		q.play()
+	else:
+		var q := AudioStreamPlayer.new()
+		q.stream = stream
+		q.volume_db = vol_db + master_db
+		q.bus = VOICE_BUS
+		add_child(q)
+		p = q
+		q.play()
+	p.finished.connect(func() -> void:
+		_voices.erase(p)
+		p.queue_free())
+	_voices.append(p)
+	_voice_left = maxf(_voice_left, stream.get_length() + 0.2)
+	return p
+
+
+## Cuts every line being spoken, with a short fade so that it does not click.
+func stop_voices(fade := 0.25) -> void:
+	for p in _voices:
+		if is_instance_valid(p):
+			var tw := create_tween()
+			tw.tween_property(p, "volume_db", -60.0, fade)
+			tw.tween_callback(p.queue_free)
+	_voices.clear()
+	_voice_left = 0.0
+
+
+## The small hard room of a cabin: a little reverb on everything spoken.
+func set_voice_room(on: bool) -> void:
+	var bus := AudioServer.get_bus_index(VOICE_BUS)
+	if bus < 0:
+		return
+	while AudioServer.get_bus_effect_count(bus) > 0:
+		AudioServer.remove_bus_effect(bus, 0)
+	if on:
+		var r := AudioEffectReverb.new()
+		r.room_size = 0.12
+		r.damping = 0.7
+		r.wet = 0.07
+		r.dry = 1.0
+		AudioServer.add_bus_effect(bus, r)
 
 
 func begin_ambience() -> void:

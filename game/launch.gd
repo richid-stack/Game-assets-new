@@ -773,11 +773,12 @@ const EVENTS := [
 	[0, 1.5, "ctl_comm"], [0, 6.8, "lind_loud"], [0, 10.6, "hollis_traj"], [0, 15.6, "mendes_hr"], [0, 21.0, "voss_rec"],
 	[0, 28.8, "obi_91"], [0, 32.0, "ctl_tanked"],
 	[1, 0.5, "ctl_t30"], [1, 4.2, "lind_locked"], [1, 7.5, "ctl_go"], [1, 12.8, "lind_go"], [1, 17.0, "abara_here"],
-	[1, 20.0, "ctl_ten"], [1, 24.4, "ignite"], [1, 24.6, "ctl_mes"], [1, 28.0, "ctl_321"], [1, 31.0, "liftoff"],
+	[1, 21.0, "cd10"], [1, 22.0, "cd9"], [1, 23.0, "cd8"], [1, 24.0, "cd7"], [1, 24.4, "ignite"], [1, 24.7, "ctl_mes"],
+	[1, 27.0, "cd4"], [1, 28.0, "cd3"], [1, 29.0, "cd2"], [1, 30.0, "cd1"], [1, 31.0, "liftoff"],
 	[1, 31.2, "ctl_liftoff"], [1, 37.0, "ctl_tower"], [1, 40.8, "lind_roll"],
 	[2, 0.5, "ctl_maxq"], [2, 6.2, "ctl_throttle"], [2, 10.2, "lind_throttle"], [2, 14.5, "voss_shake"],
 	[3, 4.0, "sep"], [3, 4.6, "ctl_sep"], [3, 10.6, "lind_sep"], [3, 15.5, "voss_sky"],
-	[4, 3.0, "abara_2g"], [4, 15.0, "hollis_25"], [4, 24.0, "abara_3g"], [4, 31.5, "hollis_ten"], [4, 36.0, "ctl_count"],
+	[4, 3.0, "abara_2g"], [4, 15.0, "hollis_25"], [4, 24.0, "abara_3g"], [4, 31.5, "hollis_ten"], [4, 36.0, "mc5"], [4, 37.0, "mc4"], [4, 38.0, "mc3"], [4, 39.0, "mc2"], [4, 40.0, "mc1"],
 	[4, 41.0, "meco"], [4, 43.5, "ctl_meco"], [4, 48.2, "lind_orbit"], [4, 52.0, "lind_years"], [4, 57.0, "voss_zero"],
 ]
 
@@ -788,6 +789,11 @@ func _say(who: String, text: String, secs: float) -> void:
 
 func _log(stamp: String, text: String, secs: float) -> void:
 	host._log(stamp, text, secs)
+
+
+## One number of a countdown, spoken on the second it belongs to, not when the queue gets to it.
+func _count(text: String) -> void:
+	host._say_now("LAUNCH CONTROL", text, 1.0)
 
 
 func _fire(k: String) -> void:
@@ -804,9 +810,20 @@ func _fire(k: String) -> void:
 		"ctl_go": _say("LAUNCH CONTROL", "Final poll complete. MERIDIAN, you are go for launch.", 4.6)
 		"lind_go": _say("LINDQVIST", "Go for launch.", 2.4)
 		"abara_here": _say("ABARA", "Here we go.", 2.0)
-		"ctl_ten": _say("LAUNCH CONTROL", "Ten. Nine. Eight. Seven.", 4.0)
+		"cd10": _count("Ten.")
+		"cd9": _count("Nine.")
+		"cd8": _count("Eight.")
+		"cd7": _count("Seven.")
+		"cd4": _count("Four.")
+		"cd3": _count("Three.")
+		"cd2": _count("Two.")
+		"cd1": _count("One.")
+		"mc5": _count("Five.")
+		"mc4": _count("Four.")
+		"mc3": _count("Three.")
+		"mc2": _count("Two.")
+		"mc1": _count("One.")
 		"ctl_mes": _say("LAUNCH CONTROL", "Main engine start.", 2.4)
-		"ctl_321": _say("LAUNCH CONTROL", "Three. Two. One.", 3.0)
 		"ctl_liftoff": _say("LAUNCH CONTROL", "Liftoff of MERIDIAN. Clear the tower.", 3.6)
 		"ctl_tower": _say("LAUNCH CONTROL", "MERIDIAN, tower clear. Roll programme.", 3.4)
 		"lind_roll": _say("LINDQVIST", "Roll programme. Copy.", 2.2)
@@ -821,7 +838,6 @@ func _fire(k: String) -> void:
 		"hollis_25": _say("HOLLIS", "Two and a half.", 2.2)
 		"abara_3g": _say("ABARA", "Three g. Holding.", 2.4)
 		"hollis_ten": _say("HOLLIS", "Ten seconds to cutoff.", 2.6)
-		"ctl_count": _say("LAUNCH CONTROL", "Five. Four. Three. Two. One.", 4.6)
 		"ctl_meco": _say("LAUNCH CONTROL", "MERIDIAN, main engine cutoff confirmed. The orbit is good.", 4.6)
 		"lind_orbit": _say("LINDQVIST", "Copy cutoff. Orbit is good.", 3.2)
 		"lind_years": _say("LINDQVIST", "Eight minutes thirty-one. Everything after this takes years.", 4.6)

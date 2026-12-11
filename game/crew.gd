@@ -42,12 +42,29 @@ var model: Node3D
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
 
+var mouth := 0.0                             # 0 closed .. 1 wide open: set by whoever plays this person's voice
+var _mouth_now := 0.0
+var _jaw := -1
+var _jaw_rest := Quaternion()
+var _jaw_frame := Basis()                    # the jaw's parent in skeleton space, to turn "open" into a local rotation
+var _lids: Array = []                        # [bone, rest origin, parent frame, direction] for each eyelid bone
+var _blink_t := 2.5
+var _blink := 0.0
+var _voice_node: Node3D
+
 var _leg := 0
 var _wait := 0.0
 var _yaw_target := 0.0
 var _walking := false
 
 static var _tex_cache := {}
+static var blink_test := false               # --blink-test and --mouth-test: eyes shut or mouth wide open, to look at the face in a still
+static var mouth_test := false
+
+const JAW_OPEN := 0.30                       # radians at full open (about 17 degrees)
+const BLINK_SECS := 0.16
+const LID_TOP := 0.0085                      # metres the upper lid comes down in a blink
+const LID_BOTTOM := 0.0035                   # and the lower lid comes up
 
 
 func _ready() -> void:
@@ -83,6 +100,7 @@ func _ready() -> void:
 	anim.seek(randf() * maxf(0.1, anim.current_animation_length), true)     # so neighbours are not in step
 	if tape != "":
 		NameTape.attach(self, skeleton, tape, tape_depth, true)
+	_setup_face()
 	if not route.is_empty():
 		_yaw_target = rotation.y
 		_wait = 0.1
@@ -214,7 +232,57 @@ func face_point(p: Vector3) -> void:
 		_yaw_target = rotation.y
 
 
+## Where this person's voice comes from: their head.
+func voice_anchor() -> Node3D:
+	if _voice_node == null:
+		var ba := BoneAttachment3D.new()
+		ba.bone_name = "Bip01 Head"
+		skeleton.add_child(ba)
+		_voice_node = ba
+	return _voice_node
+
+
+# The avatars have the bones of a face (jaw, lips, eyelids). No clip uses them, so they stay where we put them.
+
+func _setup_face() -> void:
+	if skeleton == null:
+		return
+	_jaw = skeleton.find_bone("Bip01 MJaw")
+	if _jaw >= 0:
+		_jaw_rest = skeleton.get_bone_rest(_jaw).basis.get_rotation_quaternion()
+		_jaw_frame = skeleton.get_bone_global_rest(skeleton.get_bone_parent(_jaw)).basis.orthonormalized()
+	for n in ["LEyeBlinkTop", "REyeBlinkTop", "LEyeBlinkBottom", "REyeBlinkBottom"]:
+		var b := skeleton.find_bone("Bip01 " + n)
+		if b >= 0:
+			var down := -1.0 if n.ends_with("Top") else 1.0
+			_lids.append([b, skeleton.get_bone_rest(b).origin, skeleton.get_bone_global_rest(skeleton.get_bone_parent(b)).basis.orthonormalized(), down])
+	_blink_t = randf_range(1.0, 4.0)
+
+
+## Opens the jaw (about the avatar's own left-right axis) and closes the eyelids when blinking.
+func _update_face(delta: float) -> void:
+	if skeleton == null:
+		return
+	if _jaw >= 0:
+		_mouth_now = lerpf(_mouth_now, 1.0 if mouth_test else mouth, 1.0 - exp(-delta * 24.0))
+		var open := Basis(Vector3.RIGHT, _mouth_now * JAW_OPEN)
+		var q := (_jaw_frame.inverse() * open * _jaw_frame).get_rotation_quaternion() * _jaw_rest
+		skeleton.set_bone_pose_rotation(_jaw, q)
+	_blink_t -= delta
+	if _blink_t <= 0.0:
+		_blink = BLINK_SECS
+		_blink_t = randf_range(2.5, 6.0)
+	_blink = maxf(0.0, _blink - delta)
+	var closed := sin(clampf(1.0 - _blink / BLINK_SECS, 0.0, 1.0) * PI) if _blink > 0.0 else 0.0
+	if blink_test:
+		closed = 1.0
+	for l in _lids:
+		var d: Vector3 = (l[2] as Basis).inverse() * Vector3(0.0, l[3] * closed * (LID_TOP if l[3] < 0.0 else LID_BOTTOM), 0.0)
+		skeleton.set_bone_pose_position(l[0], (l[1] as Vector3) + d)
+
+
 func _process(delta: float) -> void:
+	_update_face(delta)
 	if route.is_empty() or anim == null:
 		return
 	if _wait > 0.0:
