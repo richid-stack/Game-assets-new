@@ -14,6 +14,7 @@ const PlayerScript := preload("res://player.gd")
 const AudioScript := preload("res://audio.gd")
 const Kit := preload("res://kit.gd")
 const LaunchScript := preload("res://launch.gd")
+const Voice := preload("res://voice.gd")
 
 const HULL_R := 4.4
 const HULL_TOP := 84.0
@@ -51,6 +52,11 @@ var _t := 0.0
 var _beats := {}
 var _lines: Array = []
 var _line_left := 0.0
+var _log_queue: Array = []            # Voss's recorder logs wait their turn so that they are not spoken over somebody
+var _log_voice_left := 0.0
+var _mouth_who := ""                  # whose mouth moves to the voice that is playing, and to what
+var _mouth_env := ""
+var _mouth_t := 0.0
 var _log_left := 0.0
 var _stencil_t := -1.0                # < 0 until the ship is named
 var _letters: Array[Label3D] = []
@@ -93,6 +99,10 @@ func _ready() -> void:
 			film = true
 		elif a == "--launch":
 			launch_only = true
+		elif a == "--blink-test":
+			CrewScript.blink_test = true
+		elif a == "--mouth-test":
+			CrewScript.mouth_test = true
 		elif a.begins_with("--shot="):
 			shot_name = a.substr(7)
 	_build_environment()
@@ -977,15 +987,52 @@ func _tick_intro(delta: float) -> void:
 		_card_body.modulate.a = 0.0
 
 
+## Voss speaking into the suit recorder. If the log is spoken it waits until nobody else is talking.
 func _log(stamp: String, text: String, secs: float) -> void:
+	if shot_name == "" and audio != null and Voice.has("VOSS", text):
+		_log_queue.append([stamp, text, secs])
+	else:
+		_show_log(stamp, text, secs)
+
+
+func _show_log(stamp: String, text: String, secs: float) -> void:
 	_log_label.text = stamp + "\n" + text
 	_log_left = secs
 	if bot_on:
 		print("[bot] prologue log ", stamp, " ", text)
+	if shot_name == "" and audio != null:
+		var v := Voice.line("VOSS", text)
+		if not v.is_empty():
+			audio.say(v["stream"], null, 1.0)
+			_log_voice_left = float(v["len"])
+			_log_left = maxf(secs, float(v["len"]) + 1.2)
 
 
 func _say(speaker: String, text: String, secs: float = 3.8) -> void:
 	_lines.append([speaker, text, secs])
+
+
+## A line that cannot wait its turn: a countdown is spoken on the second it belongs to.
+func _say_now(speaker: String, text: String, secs: float = 1.2) -> void:
+	_lines.push_front([speaker, text, secs])
+	_line_left = 0.0
+
+
+## Plays the voice of a line that has just come up, and starts the speaker's mouth moving. Returns its length (0 if unspoken).
+func _speak(speaker: String, text: String) -> float:
+	_mouth_who = ""
+	if shot_name != "" or audio == null:
+		return 0.0
+	var v := Voice.line(speaker, text)
+	if v.is_empty():
+		return 0.0
+	var who: Node3D = _crew.get(speaker) as Node3D
+	audio.say(v["stream"], who, -1.0 if speaker == "LAUNCH CONTROL" else 0.0)
+	if who != null:
+		_mouth_who = speaker
+		_mouth_env = String(v["env"])
+		_mouth_t = 0.0
+	return float(v["len"])
 
 
 ## Whoever is speaking gestures; the one who was speaking goes back to what they were doing.
@@ -1077,6 +1124,9 @@ func _start_ride() -> void:
 	_prompt.text = ""
 	_lines.clear()                     # anything still queued is about the walk, not the ride
 	_line_left = minf(_line_left, 0.6)
+	if audio:
+		audio.stop_voices(0.3)
+	_mouth_who = ""
 	# step in, and take the crew with you
 	player.global_position = Vector3(CAR_X - 0.2, 0.05, 0.7)
 	player.velocity = Vector3.ZERO
@@ -1182,6 +1232,12 @@ func _start_launch() -> void:
 	player.hide()
 	_lines.clear()
 	_line_left = 0.0
+	_log_queue.clear()
+	_log_voice_left = 0.0
+	_mouth_who = ""
+	if audio:
+		audio.stop_voices(0.3)
+		audio.set_voice_room(true)       # a small hard room
 	_crew = {}
 	_launch = LaunchScript.new()
 	_launch.host = self
@@ -1206,6 +1262,8 @@ func _finish() -> void:
 		print("[bot] prologue done")
 	if audio:
 		audio.stop_all()
+		audio.stop_voices(0.0)
+		audio.set_voice_room(false)
 	if film:
 		print("[film] done t=%.1f" % _t)
 		get_tree().quit()
@@ -1244,8 +1302,27 @@ func _process(delta: float) -> void:
 		if bot_on:
 			print("[bot] prologue line ", l[0], ": ", l[1])
 		_set_speaker(String(l[0]))
+		var spoken := _speak(String(l[0]), String(l[1]))
+		if spoken > 0.0:
+			_line_left = spoken + 0.5                  # the subtitle follows the voice, with a breath after it
 	if _line_left <= 0.0 and _lines.is_empty() and _speaker != "":
 		_set_speaker("")
+	# a mouth moves while its voice plays
+	if _mouth_who != "":
+		_mouth_t += delta
+		var c: Node3D = _crew.get(_mouth_who) as Node3D
+		if c != null and is_instance_valid(c):
+			c.set("mouth", Voice.mouth(_mouth_env, _mouth_t))
+		if _mouth_t * Voice.RATE >= _mouth_env.length():
+			if c != null and is_instance_valid(c):
+				c.set("mouth", 0.0)
+			_mouth_who = ""
+	# Voss's logs wait for a pause in the talking
+	if _log_voice_left > 0.0:
+		_log_voice_left -= delta
+	if not _log_queue.is_empty() and _lines.is_empty() and _line_left <= 0.0 and _log_voice_left <= 0.0 and state != "done":
+		var q: Array = _log_queue.pop_front()
+		_show_log(String(q[0]), String(q[1]), float(q[2]))
 	var sub_a := 1.0 if _line_left > 0.25 else 0.0
 	_sub_name.modulate.a = move_toward(_sub_name.modulate.a, sub_a, delta * 4.0)
 	_sub_text.modulate.a = _sub_name.modulate.a
@@ -1473,6 +1550,11 @@ func _setup_shot(shot: String) -> void:
 			pos = mp + Vector3(0.0, 0.0, 2.6)
 			look = mp + Vector3(0.0, 1.3, 0.0)
 			player.cam.fov = 32.0
+		"pad_face":                                   # a face, close: to look at the mouth and eyelids (--mouth-test, --blink-test)
+			var fp := (_crew["NAIR"] as Node3D).global_position
+			pos = fp + Vector3(-1.2, 0.0, -2.0)
+			look = fp + Vector3(0.0, 1.6, 0.0)
+			player.cam.fov = 16.0
 		"pad_crew2":
 			var np := (_crew["NAIR"] as Node3D).global_position
 			pos = np + Vector3(0.0, 0.0, 3.4)
