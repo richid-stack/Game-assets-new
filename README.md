@@ -29,6 +29,13 @@ Anything that needs credits (CC-BY), an API token (Sketchfab, Freesound) or was 
 
 Stylised packs are flagged `placeholder` in the catalog.
 
+## Sketchfab hand models (private results)
+
+**Actions → Fetch Sketchfab hand models** searches Sketchfab for hand models (CC0, CC-BY or CC-BY-SA only) and can download chosen ones.
+Everything from Sketchfab goes to the private repo's branch `hand-models` (secrets `PRIVATE_REPO_TOKEN`, and `SKETCHFAB_TOKEN` for downloads;
+the key is 32 characters, from Sketchfab → Settings → Password & API). Each model keeps an `ATTRIBUTION.txt`; credit the author where it is shown.
+Modes: `search` (list + previews), `download` (ids you give), `both` (search, then the best few).
+
 ## Notes
 
 - **Poly Haven**: assets are CC0, but their API terms say API use is free for non-commercial projects and commercial API
