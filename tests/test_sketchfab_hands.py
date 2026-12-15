@@ -134,3 +134,18 @@ def test_check_token_never_prints_the_value(monkeypatch):
     msg = H.check_token("0123456789abcdef0123456789abcdef")
     assert "401" in msg and "32 characters" in msg and "0123456789abcdef" not in msg
     assert "not set" in H.check_token(None)
+
+
+def test_search_result_labels_map_to_slugs_and_the_filter_decides():
+    assert H.licence_slug({"license": {"label": "CC Attribution"}}) == "by"
+    assert H.licence_slug({"license": {"label": "CC Attribution-ShareAlike"}}) == "by-sa"
+    assert H.licence_slug({"license": {"label": "CC Attribution-NonCommercial"}}) not in H.ALLOWED
+    m = model(A, "Hand")
+    m["license"] = {"label": "CC Attribution"}
+    assert H.summarize(m, "by", "hand")["license"] == "by"
+
+
+def test_thumb_list_adds_hand_named_models_beyond_the_top():
+    cands = [{"name": f"thing {i}"} for i in range(30)] + [{"name": "Female Hand Pair"}, {"name": "dragon"}]
+    assert [c["name"] for c in H.thumb_list(cands, 24)][-1] == "Female Hand Pair"
+    assert len(H.thumb_list(cands, 24)) == 25

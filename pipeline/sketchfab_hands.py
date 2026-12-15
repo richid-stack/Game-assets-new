@@ -62,11 +62,18 @@ def check_token(token):
         return f"SKETCHFAB_TOKEN: Sketchfab answered {getattr(exc, 'code', type(exc).__name__)} to /me ({shape})"
 
 
+LABELS = {"cc0": "cc0", "cc0 public domain": "cc0", "public domain": "cc0",
+          "cc attribution": "by", "cc-by": "by", "attribution": "by",
+          "cc attribution-sharealike": "by-sa", "cc-by-sa": "by-sa", "attribution-sharealike": "by-sa"}
+
+
 def licence_slug(model, fallback=""):
+    """Sketchfab gives a slug (by, by-sa, cc0, by-nc ...) on a model's page but only a label ('CC Attribution') in search results."""
     lic = model.get("license")
     if isinstance(lic, dict):
         lic = lic.get("slug") or lic.get("label") or ""
-    return str(lic or fallback or "").strip().lower()
+    lic = str(lic or fallback or "").strip().lower()
+    return LABELS.get(lic, lic)
 
 
 def author_of(model):
@@ -116,7 +123,7 @@ def summarize(model, requested, query):
         "uid": uid,
         "name": model.get("name") or uid,
         "author": author_of(model),
-        "license": licence_slug(model, requested),
+        "license": requested,
         "faces": model.get("faceCount"),
         "vertices": model.get("vertexCount"),
         "animations": model.get("animationCount") or 0,
@@ -169,9 +176,15 @@ def candidates_md(cands, limit=60):
     return "\n".join(lines) + "\n"
 
 
+def thumb_list(cands, count, extra=24):
+    """The best `count`, plus models with 'hand' in the name further down (a plain hand may be unrigged but still useful)."""
+    rest = [c for c in cands[count:] if "hand" in c["name"].lower()][:extra]
+    return cands[:count] + rest
+
+
 def save_thumbs(cands, out, count):
     os.makedirs(f"{out}/thumbs", exist_ok=True)
-    for c in cands[:count]:
+    for c in thumb_list(cands, count):
         if not c["thumb"]:
             continue
         try:
