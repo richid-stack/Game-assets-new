@@ -103,3 +103,34 @@ def test_main_rejects_bad_ids_and_missing_token(monkeypatch, tmp_path):
     assert H.main(["--mode", "download", "--uids", "not-an-id", "--out", str(tmp_path)]) == 2
     assert H.main(["--mode", "download", "--uids", A, "--out", str(tmp_path)]) == 2
     assert "SKETCHFAB_TOKEN" in (tmp_path / "download_report.md").read_text()
+
+
+def test_clean_token_drops_paste_leftovers():
+    assert H.clean_token("  abc123\n") == "abc123"
+    assert H.clean_token('"Token abc123"') == "abc123"
+    assert H.clean_token("") is None and H.clean_token(None) is None
+
+
+def test_search_retries_without_a_rejected_token(monkeypatch):
+    tokens = []
+
+    def fake_get(url, token=None, raw=False, maxmb=90):
+        tokens.append(token)
+        if token:
+            raise H.urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+        return {"results": [model(A, "Hand")]}
+
+    monkeypatch.setattr(H, "get", fake_get)
+    out = H.search(["hand"], 24, token="bad", pause=0)
+    assert [c["uid"] for c in out] == [A]
+    assert tokens[:2] == ["bad", None]
+
+
+def test_check_token_never_prints_the_value(monkeypatch):
+    def fake_get(url, token=None, raw=False, maxmb=90):
+        raise H.urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+
+    monkeypatch.setattr(H, "get", fake_get)
+    msg = H.check_token("0123456789abcdef0123456789abcdef")
+    assert "401" in msg and "32 characters" in msg and "0123456789abcdef" not in msg
+    assert "not set" in H.check_token(None)

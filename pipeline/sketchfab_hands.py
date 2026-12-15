@@ -15,6 +15,7 @@ import math
 import os
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -39,6 +40,26 @@ def get(url, token=None, raw=False, maxmb=90):
                 raise ValueError(f"file is bigger than {maxmb} MB")
             return data
         return json.loads(r.read())
+
+
+def clean_token(raw):
+    """The secret as pasted: drop spaces, quotes and a leading 'Token ' that people copy along with the key."""
+    t = (raw or "").strip().strip("\"'").strip()
+    if t.lower().startswith("token "):
+        t = t[6:].strip()
+    return t or None
+
+
+def check_token(token):
+    """Says (without ever printing the token) whether Sketchfab accepts it. Returns a short text."""
+    if not token:
+        return "SKETCHFAB_TOKEN: not set (or empty)"
+    shape = f"{len(token)} characters, {'hex only' if all(c in '0123456789abcdef' for c in token.lower()) else 'not hex only'}"
+    try:
+        me = get(f"{API}/me", token)
+        return f"SKETCHFAB_TOKEN: accepted ({shape}), account {me.get('username') or me.get('displayName') or '?'}"
+    except Exception as exc:
+        return f"SKETCHFAB_TOKEN: Sketchfab answered {getattr(exc, 'code', type(exc).__name__)} to /me ({shape})"
 
 
 def licence_slug(model, fallback=""):
@@ -116,7 +137,12 @@ def search(queries, per_query, token=None, pause=0.7):
             params = urllib.parse.urlencode({"type": "models", "q": q, "downloadable": "true", "license": lic,
                                              "sort_by": "-likeCount", "count": per_query})
             try:
-                data = get(f"{API}/search?{params}", token)
+                try:
+                    data = get(f"{API}/search?{params}", token)
+                except urllib.error.HTTPError as exc:
+                    if exc.code != 401 or not token:
+                        raise
+                    data = get(f"{API}/search?{params}", None)  # public search needs no token: a bad token must not block it
             except Exception as exc:  # one failed query must not stop the others
                 print(f"search failed for {q!r} / {lic}: {exc}", file=sys.stderr)
                 continue
@@ -218,7 +244,8 @@ def main(argv=None):
     ap.add_argument("--max-mb", type=int, default=90)
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
-    token = os.environ.get("SKETCHFAB_TOKEN") or None
+    token = clean_token(os.environ.get("SKETCHFAB_TOKEN"))
+    print(check_token(token))
     uids = [u for u in a.uids.split() if u]
     for u in uids:
         if not all(ch in "0123456789abcdef" for ch in u) or len(u) != 32:
