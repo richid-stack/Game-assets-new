@@ -57,13 +57,13 @@ STAGES = {"character": character, "shots": shots, "voice": voice}
 if __name__ == "__main__":
     if DRY:
         print("dry run ok"); sys.exit(0)
-    if len(sys.argv) > 1:
-        STAGES[sys.argv[1]](); sys.exit(0)
+    if sys.argv[-1] in STAGES:
+        STAGES[sys.argv[-1]](); sys.exit(0)
     sh("nvidia-smi")
     sh("pip install -q -U git+https://github.com/huggingface/diffusers")
     report = {}
     for name in STAGES:
-        r = subprocess.run([sys.executable, os.path.abspath(__file__), name], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, os.path.abspath(globals().get("__file__", "/kaggle/src/script.py")), name], capture_output=True, text=True)
         print(r.stdout[-4000:]); print(r.stderr[-4000:])
         report[name] = "ok" if r.returncode == 0 else r.stderr[-2000:]
         json.dump(report, open(f"{OUT}/report.json", "w"), indent=1)
