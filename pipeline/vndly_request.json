@@ -1,9 +1,9 @@
 {
-  "mode": "search",
-  "uids": "",
-  "groups": {
-    "airliner": "cargo airplane|boeing 747|airbus airliner|commercial airplane realistic",
-    "truck": "semi truck trailer|cargo truck realistic|container truck|tractor unit truck",
-    "lifter": "reach stacker|container handler|container crane vehicle"
-  }
+ "mode": "download",
+ "uids": "6e56e0105aca48c59ddff25d9c17f2c0 cd1977bedc32412fa1ce2cda23520b84 34ce748d9a4b4de7b035cfe5cb97f5d1 a7c5155c857949548a9687a617702c23 575958a53e3d4e9f8bcfb1ee2cef67bf",
+ "groups": {
+  "airliner": "cargo airplane|boeing 747|airbus airliner|commercial airplane realistic",
+  "truck": "semi truck trailer|cargo truck realistic|container truck|tractor unit truck",
+  "lifter": "reach stacker|container handler|container crane vehicle"
+ }
 }
