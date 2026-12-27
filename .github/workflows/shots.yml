@@ -8,12 +8,12 @@ permissions:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     env:
       TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - run: pip install playwright && playwright install --with-deps chromium
+      - run: pip install playwright pillow && playwright install --with-deps chromium
       - run: python pipeline/shots.py
       - name: Save to the private repo's branch references
         run: |
