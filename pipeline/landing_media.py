@@ -88,19 +88,24 @@ def skies(ids):
 
 
 def photos(cfg, per=5):
-    for key, query in cfg.items():
-        got = 0
-        try:
-            found = commons({"generator": "search", "gsrsearch": f"filetype:bitmap {query}", "gsrnamespace": 6, "gsrlimit": 40})
-        except Exception as exc:
-            print(f"search {key}: {exc}", file=sys.stderr)
-            continue
-        for p in found:
+    for key, queries in cfg.items():
+        got, seen = 0, set()
+        for query in queries if isinstance(queries, list) else [queries]:
+          if got >= per:
+              break
+          try:
+              found = commons({"generator": "search", "gsrsearch": f"filetype:bitmap {query}", "gsrnamespace": 6, "gsrlimit": 50, "iiurlwidth": 1280})
+          except Exception as exc:
+              print(f"search {key}: {exc}", file=sys.stderr)
+              continue
+          print(f"search {key} '{query}': {len(found)} results", file=sys.stderr)
+          for p in found:
             info = p.get("imageinfo", [{}])[0]
             meta = info.get("extmetadata", {})
             lic = free(meta)
-            if got >= per or not lic or info.get("width", 0) < 1400 or info.get("width", 0) < info.get("height", 1) * 1.2:
+            if got >= per or p["title"] in seen or not lic or info.get("width", 0) < 1200 or info.get("width", 0) < info.get("height", 1) * 1.2:
                 continue
+            seen.add(p["title"])
             try:
                 img = Image.open(io.BytesIO(get(info.get("thumburl") or info["url"], raw=True)))
                 name = f"photo_{key}_{got + 1}.jpg"

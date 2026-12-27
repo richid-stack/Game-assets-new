@@ -1,28 +1,58 @@
 {
  "files": {
-  "earth_day.jpg": ["https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73909/world.topo.bathy.200412.3x5400x2700.jpg", "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/73000/73909/world.topo.bathy.200412.3x5400x2700.jpg", "commons:Land ocean ice 2048.jpg"],
-  "earth_night.jpg": ["https://eoimages.gsfc.nasa.gov/images/imagerecords/144000/144898/BlackMarble_2016_3km.jpg", "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_3km.jpg", "commons:BlackMarble20161km.jpg"],
-  "earth_clouds.jpg": ["https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_2048.jpg", "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/57000/57747/cloud_combined_2048.jpg"],
-  "waternormals.jpg": ["https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/textures/waternormals.jpg"]
+  "earth_day_hi.jpg": [
+   "commons:Whole world - land and oceans.jpg",
+   "commons:World.topo.bathy.200412.3x5400x2700.jpg",
+   "commons:Blue Marble Next Generation topography + bathymetry.jpg"
+  ]
  },
- "textures": {"asphalt": ["asphalt_02", "asphalt_04"], "concrete": ["concrete_floor_worn_001", "concrete_floor_02"], "metal": ["corrugated_iron_02", "painted_metal_shutter"]},
- "skies_tonemapped": ["kloofendal_48d_partly_cloudy_puresky", "kloppenheim_06_puresky"],
+ "textures": {},
+ "skies_tonemapped": [],
  "photos": {
-  "warehouse": "warehouse interior shelves pallets",
-  "forklift": "forklift warehouse worker",
-  "port": "Tema harbour containers",
-  "port2": "container terminal cranes aerial",
-  "truck": "container truck highway",
-  "ghana_road": "Accra road traffic",
-  "kumasi": "Kumasi market street",
-  "rain": "rain road Ghana",
-  "ship": "container ship at sea aerial",
-  "plane": "cargo aircraft loading freight",
-  "control": "operations control room screens",
-  "parcel": "parcel delivery courier box",
-  "reefer": "refrigerated container reefer",
-  "docks": "loading dock doors trucks warehouse",
-  "documents": "shipping documents clipboard warehouse",
-  "people": "warehouse workers Africa"
+  "warehouse": [
+   "warehouse interior",
+   "warehouse racking",
+   "distribution center pallets"
+  ],
+  "forklift": [
+   "forklift warehouse",
+   "forklift"
+  ],
+  "port": [
+   "Tema port",
+   "container port Africa",
+   "container terminal"
+  ],
+  "truck": [
+   "semi-trailer truck highway",
+   "container truck",
+   "lorry motorway"
+  ],
+  "accra": [
+   "Accra street",
+   "Accra aerial",
+   "Accra"
+  ],
+  "kumasi": [
+   "Kumasi market",
+   "Kumasi"
+  ],
+  "control": [
+   "control room",
+   "operations center screens"
+  ],
+  "parcel": [
+   "parcel delivery",
+   "courier van delivery",
+   "cardboard boxes stacked"
+  ],
+  "docks": [
+   "loading dock",
+   "loading bay truck"
+  ],
+  "reefer": [
+   "reefer container",
+   "refrigerated container"
+  ]
  }
 }
