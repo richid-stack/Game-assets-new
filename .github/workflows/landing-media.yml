@@ -1,0 +1,31 @@
+name: Fetch landing media
+
+# Earth maps, textures, skies and photos listed in pipeline/landing_media.json (public domain, CC0, CC-BY).
+# Files go ONLY to the private repo's release "landing-media".
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [pipeline/landing_media.json, pipeline/landing_media.py, .github/workflows/landing-media.yml]
+
+permissions:
+  contents: read
+
+env:
+  PRIVATE_REPO: richid-stack/Game-Asset
+  TAG: landing-media
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow
+      - run: python -u pipeline/landing_media.py
+      - name: Store in the private repo release
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          gh release view $TAG -R $PRIVATE_REPO >/dev/null 2>&1 || gh release create $TAG -R $PRIVATE_REPO --title $TAG --notes "Maps, textures, skies and photos for landing pages; see credits.json"
+          gh release upload $TAG -R $PRIVATE_REPO out/* --clobber
