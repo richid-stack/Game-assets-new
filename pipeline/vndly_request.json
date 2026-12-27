@@ -1,0 +1,9 @@
+{
+  "mode": "search",
+  "uids": "",
+  "groups": {
+    "airliner": "cargo airplane|boeing 747|airbus airliner|commercial airplane realistic",
+    "truck": "semi truck trailer|cargo truck realistic|container truck|tractor unit truck",
+    "lifter": "reach stacker|container handler|container crane vehicle"
+  }
+}
