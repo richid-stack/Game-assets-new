@@ -1,7 +1,7 @@
 {
  "sketchfab": [
   {"key": "reach-stacker", "queries": ["reach stacker", "reachstacker", "container handler"], "must": ["stacker", "handler", "kalmar"], "top": 3},
-  {"key": "container-truck", "queries": ["container truck trailer", "semi truck container", "truck with shipping container"], "must": ["truck", "trailer", "semi"], "top": 3},
+  {"key": "container-truck", "queries": ["semi truck", "tractor trailer truck", "truck tractor unit", "scania truck", "volvo FH truck"], "must": ["truck", "semi", "scania", "volvo", "freightliner", "man tgx"], "exclude": ["garbage", "monster", "burnout", "gta", "pickup", "toy", "1/64", "military", "fire", "dump"], "top": 4},
   {"key": "cargo-plane", "queries": ["cargo airplane", "boeing 747 freighter", "antonov an-124", "airliner boeing 747"], "must": ["747", "cargo", "antonov", "freighter", "airliner", "boeing 7", "airbus"], "top": 3},
   {"key": "shipping-container", "queries": ["shipping container", "40ft container"], "must": ["container"], "top": 3},
   {"key": "container-ship", "queries": ["container ship", "cargo ship containers"], "must": ["ship", "vessel"], "top": 3},

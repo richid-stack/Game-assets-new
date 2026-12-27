@@ -21,6 +21,8 @@ def candidates(want, token):
         text = (c["name"] + " " + " ".join(c["tags"])).lower()
         if not any(w in c["name"].lower() for w in want["must"]):
             continue
+        if any(w in c["name"].lower() for w in want.get("exclude", [])):
+            continue
         faces = c["faces"] or 0
         if not 1500 <= faces <= 600000:
             continue
