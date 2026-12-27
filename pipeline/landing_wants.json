@@ -1,0 +1,11 @@
+{
+ "sketchfab": [
+  {"key": "reach-stacker", "queries": ["reach stacker", "reachstacker", "container handler"], "must": ["stacker", "handler", "kalmar"], "top": 3},
+  {"key": "container-truck", "queries": ["container truck trailer", "semi truck container", "truck with shipping container"], "must": ["truck", "trailer", "semi"], "top": 3},
+  {"key": "cargo-plane", "queries": ["cargo airplane", "boeing 747 freighter", "antonov an-124", "airliner boeing 747"], "must": ["747", "cargo", "antonov", "freighter", "airliner", "boeing 7", "airbus"], "top": 3},
+  {"key": "shipping-container", "queries": ["shipping container", "40ft container"], "must": ["container"], "top": 3},
+  {"key": "container-ship", "queries": ["container ship", "cargo ship containers"], "must": ["ship", "vessel"], "top": 3},
+  {"key": "port-crane", "queries": ["container crane", "gantry crane port", "ship to shore crane"], "must": ["crane"], "top": 3}
+ ],
+ "polyhaven_hdris": {"words": ["harbor", "harbour", "dock", "quay", "shipyard", "industrial"], "top": 4, "resolution": "2k"}
+}

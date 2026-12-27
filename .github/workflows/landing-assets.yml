@@ -1,0 +1,47 @@
+name: Fetch landing assets
+
+# Models and skies for landing pages, listed in pipeline/landing_wants.json.
+# Runs here (free Actions minutes); the files go ONLY to the private repo's release "landing-assets".
+# Needs secrets PRIVATE_REPO_TOKEN and SKETCHFAB_TOKEN. To get something new: edit the wants file, or Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "keys from landing_wants.json, space separated (blank = all; 'skies' for the HDRIs)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths: [pipeline/landing_wants.json, .github/workflows/landing-assets.yml]
+
+permissions:
+  contents: read
+
+env:
+  PRIVATE_REPO: richid-stack/Game-Asset
+  TAG: landing-assets
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Token can reach the private repo
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: gh api repos/$PRIVATE_REPO --jq '.full_name + " push=" + (.permissions.push|tostring)'
+      - run: pip install -q pillow
+      - name: Fetch
+        env:
+          SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
+          ONLY: ${{ inputs.only }}
+        run: python -u pipeline/landing_assets.py --only "$ONLY" --out out
+      - name: Store in the private repo release
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          gh release view $TAG -R $PRIVATE_REPO >/dev/null 2>&1 || gh release create $TAG -R $PRIVATE_REPO --title $TAG --notes "Models and skies for landing pages (CC0 / CC-BY, see the credits files)"
+          n=$GITHUB_RUN_NUMBER
+          for f in manifest.json CREDITS.md sheet.jpg; do [ -f out/$f ] && cp out/$f out/run-$n-$f && gh release upload $TAG -R $PRIVATE_REPO out/run-$n-$f --clobber; done
+          for z in out/*.zip; do [ -f "$z" ] && gh release upload $TAG -R $PRIVATE_REPO "$z" --clobber; done
