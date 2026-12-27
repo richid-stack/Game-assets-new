@@ -13,16 +13,15 @@ jobs:
       TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - name: Can the token write to the studio repo
-        run: GH_TOKEN="$TOKEN" gh api repos/richid-stack/landing-studio --jq '.permissions.push' | grep -q true
       - run: pip install playwright && playwright install --with-deps chromium
       - run: python pipeline/shots.py
-      - name: Save to the private studio repo
+      - name: Save to the private repo's branch references
         run: |
           set -e
           basic=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0); echo "::add-mask::$basic"
-          git -c http.extraheader="AUTHORIZATION: basic $basic" clone -q --depth 1 https://github.com/richid-stack/landing-studio.git studio
-          cp -r out/. studio/
-          cd studio; git add -A
+          mkdir pub && cd pub && git init -q -b references
+          git remote add origin https://github.com/richid-stack/Game-Asset.git
+          if git -c http.extraheader="AUTHORIZATION: basic $basic" fetch -q --depth 1 origin references; then git reset -q --hard FETCH_HEAD; fi
+          cp -r ../out/. . ; git add -A
           git -c user.name=shots -c user.email=noreply@github.com commit -qm "Reference screenshots, run $GITHUB_RUN_NUMBER" || exit 0
-          git -c http.extraheader="AUTHORIZATION: basic $basic" push -q origin HEAD
+          git -c http.extraheader="AUTHORIZATION: basic $basic" push -q origin HEAD:references
