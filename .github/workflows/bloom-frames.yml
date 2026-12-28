@@ -38,7 +38,7 @@ jobs:
           for i in $(seq ${{ matrix.part }} $JOBS $((FRAMES-1))); do
             t=$(python -c "print($i/($FRAMES-1))")
             n=$(printf 'f%03d' $i)
-            SKY=$PWD/sky.hdr python blender/bloom.py --time $t --res 720 --spp 48 --out $PWD/out/$n.png > log.txt 2>&1 || { tail -30 log.txt; exit 1; }
+            SKY=$PWD/sky.hdr python blender/bloom.py --time $t --res 1080 --spp 48 --out $PWD/out/$n.png > log.txt 2>&1 || { tail -30 log.txt; exit 1; }
             test -f out/$n.png || { tail -30 log.txt; exit 1; }
             echo "done $n $(date +%T)"
           done

@@ -206,7 +206,7 @@ if a.shot=='macro':
     co.rotation_euler=(tgt-co.location).to_track_quat('-Z','Y').to_euler(); cam.dof.focus_distance=(Vector((0,-.28,.86))-co.location).length; cam.dof.aperture_fstop=.95
 if T is not None:
     k=ease(T)
-    tgt=Vector((0,0,.95)).lerp(Vector((0,-.15,.42)),k); co.location=Vector((-.9,-6.0,3.2)).lerp(Vector((.5,-7.6,7.0)),k); co.location=tgt+(co.location-tgt)*(1+.17*math.sin(math.pi*k))
+    tgt=Vector((0,0,.95)).lerp(Vector((0,-.15,.42)),k); co.location=Vector((-.9,-6.0,3.2)).lerp(Vector((.5,-7.6,7.0)),k); co.location=tgt+(co.location-tgt)*(1+.30*math.sin(math.pi*k)+.27*k)
     co.rotation_euler=(tgt-co.location).to_track_quat('-Z','Y').to_euler()
     cam.dof.focus_distance=(Vector((0,-.3,.95))-co.location).length
 sc.render.engine='CYCLES'; sc.cycles.samples=a.spp; sc.cycles.use_denoising=True; sc.cycles.use_adaptive_sampling=True
