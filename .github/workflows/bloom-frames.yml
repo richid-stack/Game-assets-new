@@ -1,0 +1,64 @@
+name: Bloom frames
+# Renders an animation with Cycles across at most 16 runners, then stores the frames in the private repo.
+on:
+  push:
+    branches: [main]
+    paths: ['blender/bloom.py', '.github/workflows/bloom-frames.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bloom-frames
+  cancel-in-progress: true
+env:
+  FRAMES: '96'
+  JOBS: '16'
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - name: Install Blender module and sky
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxrender1 libxxf86vm1 libxfixes3
+          pip install -q bpy==5.3.1
+          curl -fL --retry 3 -o sky.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/small_harbour_sunset_2k.hdr
+      - name: Render my share of the frames
+        run: |
+          mkdir -p out
+          for i in $(seq ${{ matrix.part }} $JOBS $((FRAMES-1))); do
+            t=$(python -c "print($i/($FRAMES-1))")
+            n=$(printf 'f%03d' $i)
+            SKY=$PWD/sky.hdr python blender/bloom.py --time $t --res 720 --spp 48 --out $PWD/out/$n.png > log.txt 2>&1 || { tail -30 log.txt; exit 1; }
+            test -f out/$n.png || { tail -30 log.txt; exit 1; }
+            echo "done $n $(date +%T)"
+          done
+      - uses: actions/upload-artifact@v4
+        with: {name: 'part-${{ matrix.part }}', path: out, retention-days: 1}
+  collect:
+    needs: render
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: frames, merge-multiple: true}
+      - name: Store in the private repo
+        env:
+          TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          cd frames && sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          for f in *.png; do convert "$f" -quality 92 "${f%.png}.jpg" && rm "$f"; done
+          ls | wc -l
+          git init -q && git checkout -q -b renders-bloom
+          git config user.name render && git config user.email render@users.noreply.github.com
+          git add . && git commit -qm "Bloom frames, run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/richid-stack/Game-Asset.git" renders-bloom
