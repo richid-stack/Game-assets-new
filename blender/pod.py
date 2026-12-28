@@ -150,7 +150,7 @@ area((1.8,-2.6,3.6),2.5,2.5,55,(1,.9,.8))
 area((-.5,4.0,2.2),3,.4,90,(1,.72,.45))
 cam=bpy.data.cameras.new('c');cam.lens=70;co=bpy.data.objects.new('c',cam);sc.collection.objects.link(co);sc.camera=co
 k=sm(.3,.9,T)
-tgt=Vector((-.05,.05,.3)).lerp(Vector((.72,-.28,.3)),k);co.location=tgt+(Vector((0,-5.0,7.2))-Vector((-.05,.05,.3)))*(.96+.04*sm(0,.3,T)+.25*k);co.rotation_euler=(tgt-co.location).to_track_quat('-Z','Y').to_euler()
+tgt=Vector((-.05,.05,.3)).lerp(Vector((.72,-.28,.3)),k);co.location=tgt+(Vector((0,-5.0,7.2))-Vector((-.05,.05,.3)))*(.96+.04*sm(0,.3,T)+.34*k);co.rotation_euler=(tgt-co.location).to_track_quat('-Z','Y').to_euler()
 cam.dof.use_dof=True;cam.dof.focus_distance=(Vector((0,-.35,.7))-co.location).length;cam.dof.aperture_fstop=.55
 sc.render.engine='CYCLES';sc.cycles.samples=a.spp;sc.cycles.use_denoising=True;sc.cycles.use_adaptive_sampling=True
 sc.render.resolution_x=a.res;sc.render.resolution_y=int(a.res*16/9);sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast'

@@ -73,13 +73,24 @@ wd=bpy.data.worlds.new('w');sc.world=wd;wd.use_nodes=True;bg=wd.node_tree.nodes[
 def area(loc,size,sy,power,col,tgt=(0,0,.2),vis=False):
     l=bpy.data.lights.new('a','AREA');l.shape='RECTANGLE';l.size=size;l.size_y=sy;l.energy=power;l.color=col
     l.use_nodes=True;nt=l.node_tree;em=nt.nodes['Emission'];fo=nt.nodes.new('ShaderNodeLightFalloff');l.cycles.is_portal=False
-    nt.nodes.remove(fo);o=bpy.data.objects.new('a',l);sc.collection.objects.link(o);o.location=loc;o.rotation_euler=(Vector(tgt)-Vector(loc)).to_track_quat('-Z','Y').to_euler();o.visible_camera=vis
-area((-3.5,1.0,2.4),.25,5,150,(1,.74,.48))
-area((3.2,1.8,2.2),.35,4,75,(1,.9,.78))
-area((-1.6,4.2,2.3),1.6,.22,70,(1,.62,.3))
-area((2.2,3.6,3.4),.3,2.4,60,(1,.85,.65))
+    nt.nodes.remove(fo)
+    # feathered softbox: bright centre fading to nothing at the edges
+    ge=nt.nodes.new('ShaderNodeNewGeometry');sp=nt.nodes.new('ShaderNodeSeparateXYZ');nt.links.new(ge.outputs['Parametric'],sp.inputs[0])
+    def mm(op,x,y=None):
+        n=nt.nodes.new('ShaderNodeMath');n.operation=op
+        for i,v in enumerate([x,y]):
+            if isinstance(v,(int,float)):n.inputs[i].default_value=v
+            elif v is not None:nt.links.new(v,n.inputs[i])
+        return n.outputs[0]
+    g=mm('MULTIPLY',mm('SINE',mm('MULTIPLY',sp.outputs[0],math.pi)),mm('SINE',mm('MULTIPLY',sp.outputs[1],math.pi)))
+    nt.links.new(mm('MULTIPLY',mm('POWER',g,1.6),3.2),em.inputs['Strength'])
+    o=bpy.data.objects.new('a',l);sc.collection.objects.link(o);o.location=loc;o.rotation_euler=(Vector(tgt)-Vector(loc)).to_track_quat('-Z','Y').to_euler();o.visible_camera=vis
+area((-3.5,1.0,2.4),.4,6,160,(1,.74,.48))
+area((3.2,1.8,2.2),.5,5,90,(1,.9,.78))
+area((-1.6,4.2,2.3),3.2,1.4,62,(1,.62,.3))
+area((2.2,3.6,3.4),1.2,3.2,55,(1,.85,.65))
 area((.5,-1.0,5),2.5,2.5,45,(1,.93,.86))
-area((-2.5,-2.0,1.4),.3,2.0,25,(1,.6,.35))
+area((-2.5,-2.0,1.4),.6,2.4,25,(1,.6,.35))
 cam=bpy.data.cameras.new('c');cam.lens=62;co=bpy.data.objects.new('c',cam);sc.collection.objects.link(co);sc.camera=co
 co.location=(0,-4.9,4.1);tgt=Vector((0,0,.62));co.rotation_euler=(tgt-co.location).to_track_quat('-Z','Y').to_euler()
 cam.dof.use_dof=True;cam.dof.focus_distance=(Vector((0,-.3,.2))-co.location).length;cam.dof.aperture_fstop=.45
