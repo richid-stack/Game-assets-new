@@ -73,6 +73,35 @@ def explore(g,d,limit):
         except Exception: pass
     pics=[f"{d}/tap-{x['n']:02d}{k}.jpg" for x in found for k in "ab"]
     sheet(pics,f"{d}/sheet-taps.jpg"); return found
+def play(g,d):
+    """One-screen 3D pages have nothing to scroll: drive them with drags, keys, holds and taps on the scene itself."""
+    if not g.evaluate("document.documentElement.scrollHeight<innerHeight*1.2 && !!document.querySelector('canvas')"): return []
+    W,H=g.viewport_size["width"],g.viewport_size["height"]; home=g.url; files=[]; log=[]
+    def safe(x,y):   # never tap a real button or link whose words say it buys, signs up or leaves
+        t=g.evaluate("([x,y])=>{const e=document.elementFromPoint(x,y),a=e&&e.closest('a,button,[role=button]');return a?(a.innerText+' '+(a.getAttribute('aria-label')||'')+' '+(a.href||'')):''}",[x,y])
+        return not NEVER.search(t) and not ("http" in t and urlparse(home).netloc not in t)
+    def tap(x,y):
+        if safe(x,y): g.mouse.click(x,y)
+    def drag(x0,y0,x1,y1):
+        if safe(x0,y0): g.mouse.move(x0,y0); g.mouse.down(); g.mouse.move(x1,y1,steps=20); g.mouse.up()
+    def hold(k,ms=2500): g.keyboard.down(k); g.wait_for_timeout(ms); g.keyboard.up(k)
+    def press_hold():
+        if safe(W/2,H/2): g.mouse.move(W/2,H/2); g.mouse.down(); g.wait_for_timeout(2500); g.mouse.up()
+    steps=[("start",lambda:tap(W/2,H*.55)),("tap-low",lambda:tap(W/2,H*.8)),("enter-key",lambda:g.keyboard.press("Enter")),
+      ("forward",lambda:hold("ArrowUp")),("turn",lambda:(hold("ArrowRight",900),hold("ArrowUp",1500))),("wasd",lambda:hold("w")),
+      ("drag-across",lambda:drag(W*.25,H/2,W*.75,H/2)),("drag-up",lambda:drag(W/2,H*.75,W/2,H*.3)),("wheel",lambda:g.mouse.wheel(0,H*2)),
+      ("hold",press_hold),("tap-left",lambda:tap(W*.28,H*.45)),("tap-right",lambda:tap(W*.72,H*.45))]
+    def shot(name):
+        f=f"{d}/play-{len(files):02d}-{name}.jpg"; g.screenshot(path=f,type="jpeg",quality=72,timeout=60000); files.append(f); return f
+    last=shot("idle")
+    for name,act in steps:
+        try:
+            act(); g.wait_for_timeout(2500)
+            if g.url.split("#")[0]!=home.split("#")[0] and urlparse(g.url).netloc!=urlparse(home).netloc:
+                g.go_back(timeout=30000); g.wait_for_timeout(4000); continue
+            f=shot(name); log.append({"did":name,"change":round(changed(last,f),1)}); last=f
+        except Exception as e: log.append({"did":name,"error":str(e)[:100]})
+    sheet(files,f"{d}/sheet-play.jpg"); return log
 def walk(g,d,name,count):
     enter(g); files=[]
     try:   # a one-screen 3D page often waits for a tap before it starts
@@ -98,7 +127,7 @@ with sync_playwright() as p:
             if res and res.status in (401,403,429):   # the site says no to robots: leave it alone
                 info["error"]="refused"; c.close(); raise RuntimeError("refused")
             walk(g,d,"desktop",10)
-            info["desktop"]=g.evaluate(PROBE); info["bytes_declared"]=total[0]
+            info["play"]=play(g,d); info["desktop"]=g.evaluate(PROBE); info["bytes_declared"]=total[0]
             host=urlparse(g.url).netloc; links=[]
             for h in g.eval_on_selector_all("a[href]","a=>a.map(x=>x.href)"):
                 u=h.split("#")[0].split("?")[0].rstrip("/")
