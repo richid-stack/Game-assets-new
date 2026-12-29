@@ -2,16 +2,16 @@
 import json,pathlib,urllib.request,urllib.parse,re,io,time
 from PIL import Image,ImageDraw
 r=json.load(open("pipeline/photos_request.json")); d=pathlib.Path("view/photos")/r["name"]; d.mkdir(parents=True,exist_ok=True)
-UA={"User-Agent":"landing-studio/1.0 (design study; github richid-stack)"}
+UA={"User-Agent":"LandingStudio/1.0 (https://github.com/richid-stack/Game-assets-new) python-urllib"}
 def get(u):
     for t in range(4):
         try: return urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=60).read()
-        except Exception: time.sleep(5*(t+1))
+        except Exception as e: print("retry",str(e)[:100],u[:120]); time.sleep(5*(t+1))
     raise RuntimeError(u)
 OK=re.compile(r"^(CC0|Public domain|CC BY(-SA)? [\d.]+)",re.I); credits=[]; cells=[]
 for key,q in r["queries"].items():
     api="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","format":"json","generator":"search","gsrsearch":q+" filetype:bitmap","gsrnamespace":6,"gsrlimit":20,"prop":"imageinfo","iiprop":"url|extmetadata|size","iiurlwidth":1280})
-    pages=sorted(json.loads(get(api)).get("query",{}).get("pages",{}).values(),key=lambda p:p["index"]); n=0
+    pages=sorted(json.loads(get(api)).get("query",{}).get("pages",{}).values(),key=lambda p:p["index"]); n=0; print(key,len(pages),"found")
     for p in pages:
         i=p["imageinfo"][0]; m=i["extmetadata"]; lic=m.get("LicenseShortName",{}).get("value","")
         if n>=r.get("per",6) or not OK.match(lic) or i["width"]<1000: continue
@@ -20,6 +20,7 @@ for key,q in r["queries"].items():
         f=f"{key}-{n}.jpg"; im.save(d/f,quality=88); n+=1; time.sleep(1)
         credits.append({"file":f,"title":p["title"],"author":re.sub("<[^>]+>","",m.get("Artist",{}).get("value","")).strip()[:80],"licence":lic,"page":i["descriptionurl"]})
         c=Image.new("RGB",(300,250),"white"); im.thumbnail((300,230)); c.paste(im,(0,18)); ImageDraw.Draw(c).text((3,3),f,fill="black"); cells.append(c)
+if not cells: raise SystemExit("no photos fetched")
 o=Image.new("RGB",(1800,250*((len(cells)+5)//6)),"white")
 for k,c in enumerate(cells): o.paste(c,((k%6)*300,(k//6)*250))
 o.save(d/"sheet.jpg",quality=80); json.dump(credits,open(d/"credits.json","w"),indent=1); print(len(cells),"photos")
