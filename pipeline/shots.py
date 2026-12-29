@@ -71,6 +71,10 @@ def explore(g,d,limit):
     sheet(pics,f"{d}/sheet-taps.jpg"); return found
 def walk(g,d,name,count):
     enter(g); files=[]
+    try:   # a one-screen 3D page often waits for a tap before it starts
+        if g.evaluate("document.documentElement.scrollHeight<innerHeight*1.2 && !!document.querySelector('canvas')"):
+            g.mouse.click(g.viewport_size["width"]/2,g.viewport_size["height"]*.55); g.wait_for_timeout(5000)
+    except Exception: pass
     for i in range(count):
         f=f"{d}/{name}-{i:02d}.jpg"; g.screenshot(path=f,type="jpeg",quality=72,timeout=60000); files.append(f)
         g.mouse.move(180,500); g.mouse.wheel(0,int(g.viewport_size["height"]*.8)); g.wait_for_timeout(1100)
