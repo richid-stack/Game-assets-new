@@ -6,6 +6,7 @@ from urllib.parse import urlparse,urljoin
 from playwright.sync_api import sync_playwright
 from PIL import Image,ImageDraw
 r=json.load(open("pipeline/shots_request.json"))
+r["urls"]=r["urls"][int(os.environ.get("SHARD",0))::int(os.environ.get("SHARDS",1))]
 PAGES,SHOTS,TAPS=r.get("pages",5),r.get("shots",14),r.get("taps",10)
 ARGS=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]
 slug=lambda u:re.sub(r"[^a-z0-9]+","-",u.split("//")[-1].lower()).strip("-")[:60]
