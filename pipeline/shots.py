@@ -20,9 +20,12 @@ PROBE="""()=>({title:document.title,
 HIDE="""[id*=cookie i]:not(html):not(body),[class*=cookie i]:not(html):not(body),[id*=consent i]:not(html):not(body),[class*=consent i]:not(html):not(body),#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,#onetrust-consent-sdk,#axeptio_overlay{display:none!important}"""
 def enter(g):
     # refuse cookies where there is a button for it, enter any splash screen, then hide what is left
-    for t in ["Reject all","Reject","Decline","Tout refuser","Refuser","Rejeitar todos","Enter without sound","Enter","Entrer"]:
+    for t in ["Reject all","Reject","Decline","Tout refuser","Refuser","Rejeitar todos","Enter without sound","Enter without audio","Enter","Entrer"]:
         try:
-            el=g.get_by_role("button",name=re.compile("^"+t+"\\W*$",re.I)).first
+            name=re.compile("^\\s*"+t+"\\W*$",re.I)
+            el=g.get_by_role("button",name=name).first
+            # some splash screens use a plain div or link, so match the words too
+            if t.startswith("Ent") and not el.is_visible(timeout=300): el=g.get_by_text(name).first
             if el.is_visible(timeout=300): el.click(timeout=1500); g.wait_for_timeout(1500)
         except Exception: pass
     try:

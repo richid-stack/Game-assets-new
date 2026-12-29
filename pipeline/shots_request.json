@@ -1,1 +1,11 @@
-{"run": 5, "name": "reshoot", "pages": 3, "shots": 10, "taps": 10, "wait": 18000, "urls": ["https://unseen.co", "https://immersive-g.com", "https://resn.co.nz", "https://stripe.com"]}
+{
+ "run": 6,
+ "name": "reshoot",
+ "pages": 3,
+ "shots": 10,
+ "taps": 10,
+ "wait": 18000,
+ "urls": [
+  "https://unseen.co"
+ ]
+}
