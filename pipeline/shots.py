@@ -22,7 +22,7 @@ def enter(g):
     # refuse cookies where there is a button for it, enter any splash screen, then hide what is left
     for t in ["Reject all","Reject","Decline","Tout refuser","Refuser","Rejeitar todos","Enter without sound","Enter","Entrer"]:
         try:
-            el=g.get_by_role("button",name=re.compile("^"+t+"$",re.I)).first
+            el=g.get_by_role("button",name=re.compile("^"+t+"\\W*$",re.I)).first
             if el.is_visible(timeout=300): el.click(timeout=1500); g.wait_for_timeout(1500)
         except Exception: pass
     try:
