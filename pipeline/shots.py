@@ -15,12 +15,18 @@ PROBE="""()=>({title:document.title,
  fonts:[...new Set([...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/["']/g,'')))].slice(0,12),
  height:document.documentElement.scrollHeight,
  scripts:[...document.scripts].map(s=>s.src).filter(Boolean).map(s=>s.split('?')[0].split('/').pop()).slice(0,25)})"""
+HIDE="""[id*=cookie i]:not(html):not(body),[class*=cookie i]:not(html):not(body),[id*=consent i]:not(html):not(body),[class*=consent i]:not(html):not(body),#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,#onetrust-consent-sdk,#axeptio_overlay{display:none!important}"""
 def enter(g):
-    for t in ["Accept all","Accept","I agree","Agree","Got it","Allow all","Enter without sound","Enter","Start","Explore","Continue"]:
+    # refuse cookies where there is a button for it, enter any splash screen, then hide what is left
+    for t in ["Reject all","Reject","Decline","Tout refuser","Refuser","Rejeitar todos","Enter without sound","Enter","Start","Explore","Continue","Entrer"]:
         try:
             el=g.get_by_role("button",name=re.compile("^"+t+"$",re.I)).first
-            if el.is_visible(timeout=400): el.click(timeout=1500); g.wait_for_timeout(1500)
+            if el.is_visible(timeout=300): el.click(timeout=1500); g.wait_for_timeout(1500)
         except Exception: pass
+    try:
+        g.add_style_tag(content=HIDE)
+        g.evaluate("()=>{for(const e of [document.documentElement,document.body]){e.classList.forEach(c=>/cookie|consent/i.test(c)&&e.classList.remove(c))}}")
+    except Exception: pass
 def sheet(files,out):
     ims=[Image.open(f).convert("RGB") for f in files]
     if not ims: return
