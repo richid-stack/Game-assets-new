@@ -25,7 +25,7 @@ def run(r):
         for i in range(4):
             g.screenshot(path=str(d/f"sheet-home-{i}.jpg"),type="jpeg",quality=75); g.mouse.wheel(0,700); g.wait_for_timeout(1800)
         hrefs=g.eval_on_selector_all("a[href]","a=>a.map(x=>x.href)")
-        if r.get("match"): links=list(dict.fromkeys(h for h in hrefs if r["match"] in h))
+        if r.get("match"): links=list(dict.fromkeys(h for h in hrefs if r["match"] in h and not any(x in h for x in r.get("skip",[]))))
         else: log["family"],links=detect(hrefs,g.url)
         log["all_links"]=list(dict.fromkeys(hrefs))[:150]; print(r["url"],res.status,log.get("family"),len(links))
         cells=[]
