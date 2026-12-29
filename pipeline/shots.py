@@ -18,7 +18,7 @@ PROBE="""()=>({title:document.title,
 HIDE="""[id*=cookie i]:not(html):not(body),[class*=cookie i]:not(html):not(body),[id*=consent i]:not(html):not(body),[class*=consent i]:not(html):not(body),#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,#onetrust-consent-sdk,#axeptio_overlay{display:none!important}"""
 def enter(g):
     # refuse cookies where there is a button for it, enter any splash screen, then hide what is left
-    for t in ["Reject all","Reject","Decline","Tout refuser","Refuser","Rejeitar todos","Enter without sound","Enter","Start","Explore","Continue","Entrer"]:
+    for t in ["Reject all","Reject","Decline","Tout refuser","Refuser","Rejeitar todos","Enter without sound","Enter","Entrer"]:
         try:
             el=g.get_by_role("button",name=re.compile("^"+t+"$",re.I)).first
             if el.is_visible(timeout=300): el.click(timeout=1500); g.wait_for_timeout(1500)
@@ -26,6 +26,7 @@ def enter(g):
     try:
         g.add_style_tag(content=HIDE)
         g.evaluate("()=>{for(const e of [document.documentElement,document.body]){e.classList.forEach(c=>/cookie|consent/i.test(c)&&e.classList.remove(c))}}")
+        g.evaluate("scrollTo(0,0)"); g.wait_for_timeout(800)
     except Exception: pass
 def sheet(files,out):
     ims=[Image.open(f).convert("RGB") for f in files]
