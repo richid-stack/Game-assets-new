@@ -10,6 +10,7 @@ def get(u):
     raise RuntimeError(u)
 OK=re.compile(r"^(CC0|Public domain|CC BY(-SA)? [\d.]+)",re.I); credits=[]; cells=[]
 for key,q in r["queries"].items():
+    time.sleep(8)
     api="https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode({"action":"query","format":"json","generator":"search","gsrsearch":q+" filetype:bitmap","gsrnamespace":6,"gsrlimit":20,"prop":"imageinfo","iiprop":"url|extmetadata|size","iiurlwidth":1280})
     pages=sorted(json.loads(get(api)).get("query",{}).get("pages",{}).values(),key=lambda p:p["index"]); n=0; print(key,len(pages),"found")
     for p in pages:
