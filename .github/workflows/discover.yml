@@ -20,7 +20,7 @@ jobs:
           set -e
           basic=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0); echo "::add-mask::$basic"
           mkdir pub && cd pub && git init -q -b references
-          git remote add origin https://github.com/richid-stack/Game-Asset.git
+          git remote add origin https://github.com/richid-stack/design-library.git
           if git -c http.extraheader="AUTHORIZATION: basic $basic" fetch -q --depth 1 origin references; then git reset -q --hard FETCH_HEAD; fi
           cp -r ../view/. . ; git add -A
           git -c user.name=shots -c user.email=noreply@github.com commit -qm "Discovered sites, run $GITHUB_RUN_NUMBER" || exit 0

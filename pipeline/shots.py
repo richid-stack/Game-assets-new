@@ -90,7 +90,7 @@ with sync_playwright() as p:
             c=b.new_context(viewport={"width":1280,"height":720},record_video_dir=d,record_video_size={"width":640,"height":360})
             g=c.new_page(); total=[0]
             g.on("response",lambda res:total.__setitem__(0,total[0]+int(res.headers.get("content-length",0) or 0)))
-            res=g.goto(url,wait_until="load",timeout=90000); g.wait_for_timeout(9000)
+            res=g.goto(url,wait_until="load",timeout=90000); g.wait_for_timeout(r.get("wait",9000))
             info["status"]=res.status if res else None
             if res and res.status in (401,403,429):   # the site says no to robots: leave it alone
                 info["error"]="refused"; c.close(); raise RuntimeError("refused")
@@ -107,7 +107,7 @@ with sync_playwright() as p:
                 c=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True,**rec)
                 g=c.new_page()
                 try:
-                    g.goto(u,wait_until="load",timeout=90000); g.wait_for_timeout(8000)
+                    g.goto(u,wait_until="load",timeout=90000); g.wait_for_timeout(max(8000,r.get("wait",0)))
                     walk(g,d,f"p{n}",SHOTS if n==0 else max(6,SHOTS//2)); info["pages"][f"p{n}"]={"url":u,**g.evaluate(PROBE)}
                 except Exception as e: info["pages"][f"p{n}"]={"url":u,"error":str(e)[:200]}
                 if n==0: info["taps"]=explore(g,d,TAPS)

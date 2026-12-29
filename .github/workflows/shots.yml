@@ -27,14 +27,15 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: |
           tag="refs-$(python -c "import json;print(json.load(open('pipeline/shots_request.json'))['name'])")-$GITHUB_RUN_NUMBER-$SHARD"
-          gh release create "$tag" release/*.zip -R richid-stack/Game-Asset --title "$tag" --notes "Reference capture. Study only, never copy."
+          ls release/*.zip >/dev/null 2>&1 || exit 0
+          gh release create "$tag" release/*.zip -R richid-stack/design-library --title "$tag" --notes "Reference capture. Study only, never copy."
       - name: Save to the private repo's branch references
         run: |
           set -e
           basic=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0); echo "::add-mask::$basic"
           for try in 1 2 3 4 5 6; do
             rm -rf pub && mkdir pub && cd pub && git init -q -b references
-            git remote add origin https://github.com/richid-stack/Game-Asset.git
+            git remote add origin https://github.com/richid-stack/design-library.git
             if git -c http.extraheader="AUTHORIZATION: basic $basic" fetch -q --depth 1 origin references; then git reset -q --hard FETCH_HEAD; fi
             cp -r ../view/. . ; git add -A
             git -c user.name=shots -c user.email=noreply@github.com commit -qm "Reference screenshots, run $GITHUB_RUN_NUMBER shard $SHARD" || exit 0
