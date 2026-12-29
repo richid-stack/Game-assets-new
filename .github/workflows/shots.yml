@@ -14,7 +14,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install playwright pillow && playwright install --with-deps chromium
-      - run: python pipeline/shots.py
+      - if: hashFiles('pipeline/shots_request.json') != ''
+        run: python pipeline/shots.py
+      - name: Full frames and videos to a release in the private repo
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          tag="refs-$(python -c "import json;print(json.load(open('pipeline/shots_request.json'))['name'])")-$GITHUB_RUN_NUMBER"
+          gh release create "$tag" release/*.zip -R richid-stack/Game-Asset --title "$tag" --notes "Reference capture. Study only, never copy."
       - name: Save to the private repo's branch references
         run: |
           set -e
@@ -22,6 +29,6 @@ jobs:
           mkdir pub && cd pub && git init -q -b references
           git remote add origin https://github.com/richid-stack/Game-Asset.git
           if git -c http.extraheader="AUTHORIZATION: basic $basic" fetch -q --depth 1 origin references; then git reset -q --hard FETCH_HEAD; fi
-          cp -r ../out/. . ; git add -A
+          cp -r ../view/. . ; git add -A
           git -c user.name=shots -c user.email=noreply@github.com commit -qm "Reference screenshots, run $GITHUB_RUN_NUMBER" || exit 0
           git -c http.extraheader="AUTHORIZATION: basic $basic" push -q origin HEAD:references
