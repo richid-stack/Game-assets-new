@@ -32,6 +32,7 @@ jobs:
       - name: Save to the private repo's branch references
         run: |
           set -e
+          [ -d view ] || exit 0   # a shard with no sites has nothing to save
           basic=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0); echo "::add-mask::$basic"
           for try in 1 2 3 4 5 6; do
             rm -rf pub && mkdir pub && cd pub && git init -q -b references
