@@ -28,7 +28,7 @@ for key,q in r.get("queries",{}).items():
         if n>=r.get("per",4) or not OK.match(lic) or i["width"]<1600: continue
         try: im=Image.open(io.BytesIO(get(i["thumburl"]))).convert("RGB")
         except Exception: continue
-        f=f"{key}-{n}.jpg"; im.save(d/f,quality=90); n+=1; time.sleep(1); credit(f,p,i,m,lic); cell(f,im)
+        f=f"{key}-{n}.jpg"; im.save(d/f,quality=90); n+=1; time.sleep(4); credit(f,p,i,m,lic); cell(f,im)
 for key,q in r.get("videos",{}).items():
     time.sleep(6); n=0
     try:
