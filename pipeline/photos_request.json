@@ -1,1 +1,3 @@
-{"run":4,"name":"harmattan3","per":6,"queries":{"soup":"soup Ghana","greens":"Ghanaian food stew","sobolo":"bissap","fire":"firewood cooking","fufu":"fufu"}}
+{"name":"space","per":3,"vper":2,
+"queries":{"deep":"Webb deep field SMACS 0723","carina":"Carina Nebula cosmic cliffs Webb","pillars":"Pillars of Creation Webb NIRCam","saturn":"Saturn Cassini natural color mosaic","jupiter":"Jupiter Juno marble cloud","earthrise":"Earthrise Apollo 8","earth":"Blue Marble Africa Earth from space","dust":"Saharan dust plume West Africa MODIS","night":"Earth city lights at night from International Space Station","astronaut":"astronaut spacewalk Earth McCandless"},
+"videos":{"iss":"International Space Station time-lapse Earth orbit night","aurora":"aurora from space station timelapse","sun":"Solar Dynamics Observatory Sun 4k","clouds":"harmattan OR sunrise timelapse clouds"}}
