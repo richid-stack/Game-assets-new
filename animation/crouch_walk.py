@@ -100,6 +100,7 @@ for b in P:
         b.rotation_mode = 'XYZ'; b.rotation_euler.x = 0.7
 
 keyed = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head']
+for n in keyed: P[n].rotation_mode = 'QUATERNION'
 drift, last = 0.0, {}
 for f in range(1, T * CYCLES + 1):
     sc.frame_set(f); pose(f)

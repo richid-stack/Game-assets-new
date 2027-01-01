@@ -24,6 +24,7 @@ for s, S_ in (('l','Left'),('r','Right')):
             ('thigh_'+s,S_+'UpLeg'),('calf_'+s,S_+'Leg'),('foot_'+s,S_+'Foot')]
 order = [b.name for b in rig.data.bones]            # parents come first
 MAP.sort(key=lambda m: order.index(m[0]))
+for t, _ in MAP: P[t].rotation_mode = 'QUATERNION'
 for b in P:
     if any(f in b.name for f in ('index','middle','ring','pinky')):
         b.rotation_mode = 'XYZ'; b.rotation_euler.x = 0.6
@@ -59,8 +60,8 @@ for name, energy, rot, col in (('key', 3.5, (0.8, 0.6, 0), (1, .85, .7)), ('rim'
 
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.lens = 50
-sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 6; sc.cycles.use_denoising = True
-sc.render.use_persistent_data = True; sc.render.resolution_x, sc.render.resolution_y = 640, 480
+sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 4; sc.cycles.use_denoising = True
+sc.render.use_persistent_data = True; sc.render.resolution_x, sc.render.resolution_y = 400, 300
 floor_rest = rest['foot_l'].translation.z
 for clip in clips:
     name = os.path.splitext(os.path.basename(clip))[0]
